@@ -68,10 +68,14 @@ ENV HF_HOME=/mnt/storage/huggingface
 ARG FREETOKEN_REPO=https://github.com/FlashML-org/FreeToken.git
 ARG FREETOKEN_REF=v0.2.4
 
-RUN git clone --depth 1 --branch ${FREETOKEN_REF} ${FREETOKEN_REPO} /workspace/FreeToken || \
-    git clone --depth 1 ${FREETOKEN_REPO} /workspace/FreeToken
-
+# git fetch accepte un tag, une branche ou un SHA complet. Pas de repli : une
+# référence introuvable fait échouer le build au lieu de construire en silence
+# la branche par défaut sous le nom demandé.
 WORKDIR /workspace/FreeToken
+RUN git init -q . && \
+    git remote add origin ${FREETOKEN_REPO} && \
+    git fetch -q --depth 1 origin ${FREETOKEN_REF} && \
+    git checkout -q FETCH_HEAD
 
 # Fast compile: dependencies are already resolved in Layer 2 & 3
 RUN uv pip install -e . --no-build-isolation --no-deps
