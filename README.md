@@ -98,7 +98,7 @@ The directory must already exist (the stack refuses to start otherwise) and be w
 
 ### Prerequisites
 - **Linux x86_64**, kernel 5.13+ for Landlock. ARM64 is not supported for now.
-- **Docker** and **Docker Compose v2**
+- **Docker Engine 25+** and **Docker Compose v2.20+** (the healthcheck uses `start_interval`)
 - An NVIDIA GPU, with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) and a driver **>= 580** (required by CUDA 13)
 
 ### Start

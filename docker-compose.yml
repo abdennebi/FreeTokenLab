@@ -71,7 +71,7 @@ services:
     # start_period couvre le premier téléchargement du modèle (~20 Go) ;
     # le conteneur passe healthy dès le premier succès.
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:1919/health | grep -q '\"status\":\"ok\"'"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:1919/health | grep -Eq '\"status\" *: *\"ok\"'"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -103,7 +103,7 @@ services:
       # dsh web refuse 0.0.0.0 : "auto" = adresse du conteneur sur le réseau agents.
       - DSH_BIND_HOST=auto
       # Adresse ouverte dans le navigateur, acceptée par le contrôle d'origine de dsh.
-      - DSH_PUBLIC_URL=http://127.0.0.1:8080/
+      - DSH_PUBLIC_URL=http://127.0.0.1:${DSH_PORT:-8080}/
     volumes:
       # Répertoire de travail de l'agent (par défaut : ce dépôt). Ex : PROJECT_DIR=~/mon-projet make up
       # Il doit exister et être accessible en écriture à l'UID 1000 (utilisateur dsh du conteneur).
@@ -118,7 +118,7 @@ services:
       freetoken:
         condition: service_healthy
 
-  # Relais TCP minimal : seul pont entre l'hôte (127.0.0.1:8080) et l'interface
+  # Relais TCP minimal : seul pont entre l'hôte (127.0.0.1:DSH_PORT, 8080 par défaut) et l'interface
   # web de dsh sur le réseau interne. Sans privilège et en lecture seule.
   dsh-proxy:
     image: alpine/socat:1.8.0.3
@@ -132,7 +132,7 @@ services:
     security_opt:
       - no-new-privileges:true
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${DSH_PORT:-8080}:8080"
     networks:
       - default
       - agents

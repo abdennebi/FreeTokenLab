@@ -98,7 +98,7 @@ Le répertoire doit déjà exister (sinon la stack refuse de démarrer) et être
 
 ### Prérequis
 - **Linux x86_64**, noyau 5.13+ pour Landlock. ARM64 n'est pas pris en charge pour l'instant.
-- **Docker** et **Docker Compose v2**
+- **Docker Engine 25+** et **Docker Compose v2.20+** (le healthcheck utilise `start_interval`)
 - Un GPU NVIDIA, avec le [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) et un pilote **>= 580** (requis par CUDA 13)
 
 ### Démarrer

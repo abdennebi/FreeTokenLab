@@ -9,6 +9,8 @@ SHELL := /bin/bash
 MODEL ?= RadixArk/Qwen4-35B-A3B-NVFP4
 PORT ?= 1919
 DSH_PORT ?= 8080
+# Transmis à docker compose (port publié par dsh-proxy et adresse acceptée par dsh).
+export DSH_PORT
 IMAGE_NAME ?= freetoken
 REGISTRY ?= ghcr.io
 OWNER ?= abdennebi
@@ -18,6 +20,10 @@ DSH_VERSION ?= 0.2.2-rc.5
 # ARM64 exclu pour l'instant.
 PLATFORMS ?= linux/amd64
 PROMPT ?= Analyse le projet et liste les points clés d'architecture
+# Passé par l'environnement, sans expansion par make : guillemets, $ et accents
+# graves arrivent tels quels à dsh.
+override PROMPT := $(value PROMPT)
+export PROMPT
 # Répertoire du Makefile (chemin absolu), pour appeler les scripts d'où que l'on lance make.
 ROOT_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 # Espace de travail de l'agent, comme dans docker-compose.yml (par défaut : ce dépôt).
@@ -84,7 +90,7 @@ dsh-secure: ## Lance DSH Web en natif sous nono (Landlock), dans PROJECT_DIR
 dsh-headless-secure: ## Exécute une tâche DSH headless sous nono dans PROJECT_DIR (ex: make dsh-headless-secure PROMPT="...")
 	@echo -e "$(GREEN)→ Exécution headless sécurisée avec nono...$(RESET)"
 	@test -d "$(PROJECT_DIR)" || { echo -e "$(RED)PROJECT_DIR introuvable : $(PROJECT_DIR)$(RESET)" >&2; exit 1; }
-	@cd "$(PROJECT_DIR)" && "$(ROOT_DIR)/scripts/dsh_secure.sh" --profile headless "$(PROMPT)"
+	@cd "$(PROJECT_DIR)" && "$(ROOT_DIR)/scripts/dsh_secure.sh" --profile headless "$$PROMPT"
 
 # ==============================================================================
 # 3. Construction des Images Docker
@@ -131,8 +137,10 @@ serve: ## Démarre le serveur FreeToken en natif sur l'hôte
 # ==============================================================================
 
 .PHONY: healthcheck
-healthcheck: ## Vérifie que le modèle est chargé et que l'API FreeToken répond
-	@curl -sf http://127.0.0.1:$(PORT)/health | jq . || echo -e "$(RED)Le serveur ne répond pas sur le port $(PORT)$(RESET)"
+healthcheck: ## Vérifie que le modèle est chargé et que l'API FreeToken répond (échoue sinon)
+	@body=$$(curl -sf http://127.0.0.1:$(PORT)/health) || { echo -e "$(RED)Le serveur ne répond pas sur le port $(PORT)$(RESET)" >&2; exit 1; }; \
+	echo "$$body" | jq .; \
+	echo "$$body" | jq -e '.status == "ok"' >/dev/null || { echo -e "$(YELLOW)Modèle pas encore prêt (status : $$(echo "$$body" | jq -r .status))$(RESET)" >&2; exit 1; }
 
 .PHONY: logs
 logs: ## Affiche les logs en direct des conteneurs
