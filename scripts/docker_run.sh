@@ -54,5 +54,5 @@ docker run -d \
   --host 0.0.0.0 \
   --port 1919
 
-echo "✓ Conteneur $CONTAINER_NAME démarré en arrière-plan."
+echo "Conteneur $CONTAINER_NAME démarré en arrière-plan."
 echo "→ Pour suivre les logs : docker logs -f $CONTAINER_NAME"

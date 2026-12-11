@@ -46,8 +46,8 @@ up: ## Lance la stack One-Click (télécharge automatiquement les images précom
 	@echo -e "$(GREEN)→ Démarrage de la stack Docker Compose (FreeToken GPU + DSH Web UI)...$(RESET)"
 	@docker compose up -d
 	@echo -e "$(GREEN)══════════════════════════════════════════════════════════════$(RESET)"
-	@echo -e "$(GREEN)  ✓ Serveur Inférence : http://127.0.0.1:$(PORT)/v1$(RESET)"
-	@echo -e "$(GREEN)  ✓ DeepSeek Harness  : http://127.0.0.1:$(DSH_PORT)$(RESET)"
+	@echo -e "$(GREEN)  Serveur Inférence : http://127.0.0.1:$(PORT)/v1$(RESET)"
+	@echo -e "$(GREEN)  DeepSeek Harness  : http://127.0.0.1:$(DSH_PORT)$(RESET)"
 	@echo -e "$(GREEN)══════════════════════════════════════════════════════════════$(RESET)"
 
 .PHONY: pull
@@ -130,8 +130,8 @@ serve: ## Démarre le serveur FreeToken en natif sur l'hôte
 # ==============================================================================
 
 .PHONY: healthcheck
-healthcheck: ## Vérifie l'état de l'API FreeToken
-	@curl -sf http://127.0.0.1:$(PORT)/v1/models | jq . || echo -e "$(RED)Le serveur ne répond pas sur le port $(PORT)$(RESET)"
+healthcheck: ## Vérifie que le modèle est chargé et que l'API FreeToken répond
+	@curl -sf http://127.0.0.1:$(PORT)/health | jq . || echo -e "$(RED)Le serveur ne répond pas sur le port $(PORT)$(RESET)"
 
 .PHONY: logs
 logs: ## Affiche les logs en direct des conteneurs
@@ -143,4 +143,4 @@ clean: ## Nettoie les caches de build Python et temporaires
 	@find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 	@find . -type d -name "*.egg-info" -exec rm -rf {} + 2>/dev/null || true
 	@rm -rf build dist .pytest_cache
-	@echo -e "$(GREEN)✓ Nettoyage terminé.$(RESET)"
+	@echo -e "$(GREEN)Nettoyage terminé.$(RESET)"

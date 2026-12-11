@@ -33,9 +33,9 @@ if ! command -v node &>/dev/null || [ "$(printf '%s\n%s\n' "$NODE_MIN" "$(node -
     tar -xJf "${TMP_NODE_DIR}/node.tar.xz" -C "${TMP_NODE_DIR}/"
     cp -Rf "${TMP_NODE_DIR}/node-${NODE_VERSION}-linux-${NODE_ARCH}/"* "$HOME/.local/"
     rm -rf "${TMP_NODE_DIR}"
-    echo "✓ Node.js $(node -v) et npm $(npm -v) installés avec succès."
+    echo "Node.js $(node -v) et npm $(npm -v) installés avec succès."
 else
-    echo "✓ Node.js $(node -v) déjà présent et compatible."
+    echo "Node.js $(node -v) déjà présent et compatible."
 fi
 
 echo "========================================================"
@@ -47,7 +47,7 @@ if ! command -v nono &>/dev/null; then
     curl -fsSL https://nono.sh/install.sh | NONO_VERSION="${NONO_VERSION}" sh
     export PATH="$HOME/.local/bin:$PATH"
 fi
-echo "✓ nono $(nono --version) prêt."
+echo "nono $(nono --version) prêt."
 
 echo "========================================================"
 echo "  4. Installation de uv (Gestionnaire d'environnement Python)"
@@ -57,7 +57,7 @@ if ! command -v uv &>/dev/null; then
     curl -fsSL https://astral.sh/uv/install.sh | bash
     export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
 fi
-echo "✓ uv $(uv --version) prêt."
+echo "uv $(uv --version) prêt."
 
 echo "========================================================"
 echo "  5. Création de l'environnement virtuel Python 3.12"
@@ -72,7 +72,7 @@ if [ ! -d ".venv" ]; then
 fi
 
 source .venv/bin/activate
-echo "✓ venv activé : $(python --version)"
+echo "venv activé : $(python --version)"
 
 echo "========================================================"
 echo "  6. Installation de PyTorch CUDA et dépendances"

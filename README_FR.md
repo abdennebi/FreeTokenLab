@@ -40,7 +40,7 @@ flowchart LR
         direction TB
         subgraph S1 ["Service : freetoken"]
             FT["Moteur GPU FreeToken\nport 1919 (127.0.0.1)\ncontexte 32k"]
-            HC["Healthcheck\nGET /v1/models"]
+            HC["Healthcheck\nGET /health"]
         end
 
         subgraph S2 ["Service : dsh (network_mode: host)"]
@@ -151,7 +151,7 @@ PROJECT_DIR=~/mon-projet make dsh-headless-secure PROMPT="Audite la sécurité d
 | `make logs` | Suit les logs des deux services |
 | `make ps` | Affiche l'état des conteneurs |
 | `make pull` | Retélécharge les images épinglées |
-| `make healthcheck` | Interroge l'API FreeToken (`/v1/models`) |
+| `make healthcheck` | Affiche l'état de FreeToken (`/health` : `loading`, puis `ok` une fois le modèle chargé) |
 | `make dsh-secure` | Lance DSH web sur l'hôte sous nono, dans `PROJECT_DIR` |
 | `make dsh-headless-secure` | Exécute une tâche DSH headless sur l'hôte sous nono, dans `PROJECT_DIR` |
 | `make docker-build-all` | Construit les deux images localement |
