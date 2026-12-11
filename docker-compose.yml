@@ -8,6 +8,11 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:1919:1919"
+    # default : accès internet (téléchargement du modèle) et port publié sur l'hôte.
+    # agents : réseau interne partagé avec dsh, sans accès extérieur.
+    networks:
+      - default
+      - agents
     ipc: host
     # --------------------------------------------------------------------------
     # Limite de mémoire verrouillée (memlock: -1 / unlimited) :
@@ -88,13 +93,17 @@ services:
     security_opt:
       - seccomp:unconfined
       - apparmor:unconfined
-    network_mode: host
+    # Isolation réseau : dsh n'est relié qu'au réseau interne "agents". L'agent
+    # joint FreeToken par son nom de service, mais n'a ni accès internet ni accès
+    # au réseau de l'hôte. L'interface web est publiée par le relais dsh-proxy.
+    networks:
+      - agents
     environment:
-      - DEEPSEEK_BASE_URL=http://127.0.0.1:1919/v1
-      - DEEPSEEK_API_KEY=dummy-key
-      - FREETOKEN_API_KEY=dummy-key
-      - OPENAI_API_BASE=http://127.0.0.1:1919/v1
-      - OPENAI_API_KEY=dummy-key
+      - FREETOKEN_BASE_URL=http://freetoken:1919/v1
+      # dsh web refuse 0.0.0.0 : "auto" = adresse du conteneur sur le réseau agents.
+      - DSH_BIND_HOST=auto
+      # Adresse ouverte dans le navigateur, acceptée par le contrôle d'origine de dsh.
+      - DSH_PUBLIC_URL=http://127.0.0.1:8080/
     volumes:
       # Répertoire de travail de l'agent (par défaut : ce dépôt). Ex : PROJECT_DIR=~/mon-projet make up
       # Il doit exister et être accessible en écriture à l'UID 1000 (utilisateur dsh du conteneur).
@@ -108,6 +117,31 @@ services:
     depends_on:
       freetoken:
         condition: service_healthy
+
+  # Relais TCP minimal : seul pont entre l'hôte (127.0.0.1:8080) et l'interface
+  # web de dsh sur le réseau interne. Sans privilège et en lecture seule.
+  dsh-proxy:
+    image: alpine/socat:1.8.0.3
+    container_name: dsh-proxy
+    restart: unless-stopped
+    command: ["TCP-LISTEN:8080,fork,reuseaddr", "TCP:dsh:8080"]
+    user: "65534:65534"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - default
+      - agents
+    depends_on:
+      - dsh
+
+networks:
+  agents:
+    internal: true
 
 volumes:
   dsh_data:

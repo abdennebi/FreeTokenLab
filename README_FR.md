@@ -43,7 +43,11 @@ flowchart LR
             HC["Healthcheck\nGET /health"]
         end
 
-        subgraph S2 ["Service : dsh (network_mode: host)"]
+        subgraph S3 ["Service : dsh-proxy"]
+            PROXY["Relais socat\n127.0.0.1:8080"]
+        end
+
+        subgraph S2 ["Service : dsh (réseau interne uniquement)"]
             DSH["Interface web DeepSeek Harness\nport 8080"]
             NONO["nono\n(sandbox Landlock du système de fichiers)"]
             BWRAP["Bubblewrap\n(namespaces pour les commandes shell)"]
@@ -51,12 +55,13 @@ flowchart LR
 
         FT --> HC
         HC -->|depends_on: service_healthy| DSH
-        DSH -->|http://127.0.0.1:1919/v1| FT
+        DSH -->|"http://freetoken:1919/v1 (réseau agents, interne)"| FT
+        PROXY -->|réseau agents| DSH
         DSH -.-> NONO
         DSH -.-> BWRAP
     end
 
-    Navigateur -->|HTTP 8080| DSH
+    Navigateur -->|HTTP 8080| PROXY
     DossierProjet -->|volume /workspace/project| DSH
     CacheHF -->|volume| FT
 ```
@@ -69,13 +74,15 @@ Le tableau décrit ce que la configuration par défaut applique réellement, ave
 
 | Niveau | Ce qu'il fait | Limites |
 | :--- | :--- | :--- |
-| **1. Inférence locale** | Le modèle tourne sur votre GPU et votre RAM. DSH est configuré pour n'appeler que `http://127.0.0.1:1919/v1`, avec des clés factices. | Les poids du modèle sont téléchargés depuis Hugging Face au premier démarrage. L'agent lui-même n'est pas coupé du réseau (voir plus bas). |
+| **1. Inférence locale** | Le modèle tourne sur votre GPU et votre RAM. DSH est configuré pour n'appeler que FreeToken (`http://freetoken:1919/v1`), avec des clés factices. | Les poids du modèle sont téléchargés depuis Hugging Face au premier démarrage, par le seul service `freetoken`. |
 | **2. Landlock (`nono`)** | Dans le conteneur, `dsh` est lancé par `nono run`, qui n'autorise la lecture/écriture que sur `/workspace/project` et `/home/dsh`, et la lecture seule sur `/usr/local`, en plus des chemins système que nono autorise par défaut. Le reste est refusé par le noyau. | Nécessite un noyau Linux avec Landlock (5.13+). |
 | **3. Bubblewrap** | DSH exécute chaque commande shell de l'agent dans des namespaces Linux non privilégiés (`bwrap`). | Impose `seccomp:unconfined` et `apparmor:unconfined` sur le conteneur `dsh`, ce qui élargit la surface d'appels système du conteneur. |
-| **4. Durcissement du conteneur** | `dsh` tourne sous un utilisateur non-root (`dsh`, UID 1000) avec `cap_drop: ALL`. Le port de FreeToken n'est publié que sur `127.0.0.1`. | `dsh` utilise `network_mode: host` (voir plus bas). |
+| **4. Durcissement du conteneur** | `dsh` tourne sous un utilisateur non-root (`dsh`, UID 1000) avec `cap_drop: ALL`. Le port de FreeToken n'est publié que sur `127.0.0.1`. | `dsh` a besoin de `seccomp:unconfined` et `apparmor:unconfined` pour Landlock et Bubblewrap. |
 | **5. Chaîne d'approvisionnement** | Le CI épingle les tags d'images dans `docker-compose.yml`. Dependabot vérifie chaque semaine les GitHub Actions, les images de base et les dépendances Python. ShellCheck, Hadolint et `docker compose config` tournent sur chaque pull request et chaque push sur main. | Ce sont des tags épinglés, pas des digests d'images. |
 
-**Accès réseau.** Le conteneur `dsh` partage le réseau de l'hôte : le serveur web de DSH n'accepte qu'une adresse d'écoute concrète, et la boucle locale est la plus simple à exposer sans risque. L'agent peut donc accéder au réseau, y compris à internet. Pour bloquer le trafic sortant, utilisez un pare-feu sur l'hôte.
+**Accès réseau.** Le conteneur `dsh` n'est relié qu'à `agents`, un réseau Docker interne (`internal: true`) partagé avec `freetoken`. L'agent joint le modèle par son nom de service, mais n'a ni accès à internet, ni résolution DNS des noms extérieurs, ni accès aux services réseau de l'hôte. L'interface web passe par `dsh-proxy`, un relais socat sans privilège et en lecture seule, qui ne publie que `127.0.0.1:8080`. Le serveur web de DSH écoute sur son adresse dans le réseau `agents` et n'accepte que les requêtes adressées à `127.0.0.1:8080`.
+
+Un agent sans internet ne peut ni installer de paquets ni consulter de documentation en ligne. Si un projet en a besoin, ajoutez `default` aux `networks` du service `dsh` dans un `docker-compose.override.yml`.
 
 **Espace de travail.** L'agent peut lire et modifier tout ce qui se trouve dans son espace de travail. Par défaut, c'est le dépôt FreeTokenLab lui-même. Pour travailler sur un autre projet :
 

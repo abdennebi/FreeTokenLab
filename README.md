@@ -43,7 +43,11 @@ flowchart LR
             HC["Healthcheck\nGET /health"]
         end
 
-        subgraph S2 ["Service: dsh (network_mode: host)"]
+        subgraph S3 ["Service: dsh-proxy"]
+            PROXY["socat relay\n127.0.0.1:8080"]
+        end
+
+        subgraph S2 ["Service: dsh (internal network only)"]
             DSH["DeepSeek Harness web UI\nport 8080"]
             NONO["nono\n(Landlock filesystem sandbox)"]
             BWRAP["Bubblewrap\n(namespaces for shell commands)"]
@@ -51,12 +55,13 @@ flowchart LR
 
         FT --> HC
         HC -->|depends_on: service_healthy| DSH
-        DSH -->|http://127.0.0.1:1919/v1| FT
+        DSH -->|"http://freetoken:1919/v1 (network agents, internal)"| FT
+        PROXY -->|network agents| DSH
         DSH -.-> NONO
         DSH -.-> BWRAP
     end
 
-    Browser -->|HTTP 8080| DSH
+    Browser -->|HTTP 8080| PROXY
     ProjectDir -->|volume /workspace/project| DSH
     HFCache -->|volume| FT
 ```
@@ -69,13 +74,15 @@ The protections below are what the default configuration actually enforces, toge
 
 | Layer | What it does | Limits |
 | :--- | :--- | :--- |
-| **1. Local inference** | The model runs on your GPU and RAM. DSH is configured to call only `http://127.0.0.1:1919/v1`, with placeholder keys. | The model weights are downloaded from Hugging Face on first start. The agent itself is not cut off from the network (see below). |
+| **1. Local inference** | The model runs on your GPU and RAM. DSH is configured to call only FreeToken (`http://freetoken:1919/v1`), with placeholder keys. | The model weights are downloaded from Hugging Face on first start, by the `freetoken` service only. |
 | **2. Landlock (`nono`)** | In the container, `dsh` is started by `nono run`, which grants read/write only to `/workspace/project` and `/home/dsh`, and read-only access to `/usr/local`, on top of the system paths nono allows by default. Anything else is refused by the kernel. | Requires a Linux kernel with Landlock (5.13+). |
 | **3. Bubblewrap** | DSH runs each shell command of the agent in unprivileged Linux namespaces (`bwrap`). | Needs `seccomp:unconfined` and `apparmor:unconfined` on the `dsh` container, which widens the container's syscall surface. |
-| **4. Container hardening** | `dsh` runs as a non-root user (`dsh`, UID 1000) with `cap_drop: ALL`. FreeToken's port is published on `127.0.0.1` only. | `dsh` uses `network_mode: host` (see below). |
+| **4. Container hardening** | `dsh` runs as a non-root user (`dsh`, UID 1000) with `cap_drop: ALL`. FreeToken's port is published on `127.0.0.1` only. | `dsh` needs `seccomp:unconfined` and `apparmor:unconfined` for Landlock and Bubblewrap. |
 | **5. Supply chain** | Image tags are pinned in `docker-compose.yml` by CI. Dependabot checks GitHub Actions, base images and Python dependencies weekly. ShellCheck, Hadolint and `docker compose config` run on pull requests and pushes to main. | Tags are pinned, not image digests. |
 
-**Network access.** The `dsh` container shares the host network: the DSH web server only accepts a concrete listen address, and loopback is the simplest one to expose safely. As a result, the agent can reach the network, including the internet. If you need to block outbound traffic, do it with a firewall on the host.
+**Network access.** The `dsh` container is attached only to `agents`, an internal Docker network (`internal: true`) that it shares with `freetoken`. The agent can reach the model by its service name, but has no internet access, no DNS resolution of outside names, and no access to the host's network services. The web UI reaches the host through `dsh-proxy`, a socat relay that runs unprivileged and read-only, and publishes `127.0.0.1:8080` only. The DSH web server listens on its address on the `agents` network and accepts only requests addressed to `127.0.0.1:8080`.
+
+An agent with no internet cannot install packages or fetch documentation. If a project needs it, add `default` to the `networks` of the `dsh` service in a `docker-compose.override.yml`.
 
 **Workspace.** The agent can read and modify everything in its workspace. By default this is the FreeTokenLab repository itself. To work on another project:
 
