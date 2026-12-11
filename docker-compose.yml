@@ -7,7 +7,7 @@ services:
     container_name: freetoken-server
     restart: unless-stopped
     ports:
-      - "1919:1919"
+      - "127.0.0.1:1919:1919"
     ipc: host
     # --------------------------------------------------------------------------
     # Limite de mémoire verrouillée (memlock: -1 / unlimited) :
@@ -25,8 +25,8 @@ services:
       - HF_HOME=/mnt/storage/huggingface
       - CUDA_VISIBLE_DEVICES=0
     volumes:
-      - /mnt/storage/huggingface:/mnt/storage/huggingface
-      - /mnt/storage/huggingface:/root/.cache/huggingface
+      - ${HF_CACHE_DIR:-${HOME}/.cache/huggingface}:/mnt/storage/huggingface
+      - ${HF_CACHE_DIR:-${HOME}/.cache/huggingface}:/root/.cache/huggingface
     deploy:
       resources:
         reservations:
@@ -35,18 +35,25 @@ services:
               count: all
               capabilities: [gpu]
     command:
-      - "--model"
-      - "ornith-ai/Ornith-1.5-35B-A3B-NVFP4"
-      - "--moe-backend"
+      - "--model-path"
+      - "RadixArk/Qwen4-35B-A3B-NVFP4"
+      - "--text-model-only"
+      - "--moe-strategy"
       - "auto"
-      - "--moe-cache-size"
-      - "800"
+      - "--ple-backend"
+      - "disk"
+      - "--embed-weights"
+      - "host"
+      - "--max-running-requests"
+      - "1"
+      - "--cuda-graph-max-bs"
+      - "1"
       - "--num-tokens"
-      - "65536"
+      - "32768"
       - "--max-prefill-length"
       - "1024"
       - "--memory-ratio"
-      - "0.92"
+      - "0.85"
       - "--host"
       - "0.0.0.0"
       - "--port"
@@ -59,13 +66,20 @@ services:
       start_period: 30s
 
   dsh:
-    image: ghcr.io/abdennebi/freetoken-dsh:0.2.1-rc.2
+    image: ghcr.io/abdennebi/freetoken-dsh:0.2.2-rc.5
     build:
       context: .
       dockerfile: Dockerfile.dsh
     container_name: dsh-web
     restart: unless-stopped
-    privileged: true
+    # Moindre privilège : remplace `privileged: true` en autorisant uniquement
+    # les syscalls requis par Landlock (nono) et les user namespaces (bubblewrap)
+    # sans exposer les périphériques /dev de l'hôte.
+    cap_drop:
+      - ALL
+    security_opt:
+      - seccomp:unconfined
+      - apparmor:unconfined
     network_mode: host
     environment:
       - DEEPSEEK_BASE_URL=http://127.0.0.1:1919/v1

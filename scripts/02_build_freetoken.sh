@@ -4,10 +4,11 @@
 # ==============================================================================
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../FreeToken" 2>/dev/null && pwd || pwd)"
+LAB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "${LAB_DIR}/../FreeToken" 2>/dev/null && pwd || pwd)"
 cd "$REPO_ROOT"
 
-source "$HOME/Repos/FreeTokenLab/env.sh" || source .venv/bin/activate
+source "${LAB_DIR}/env.sh" || source .venv/bin/activate
 
 echo "========================================================"
 echo "  1. Compilation des noyaux natifs C++ FreeToken"

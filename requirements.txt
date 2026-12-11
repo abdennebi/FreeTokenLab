@@ -1,0 +1,27 @@
+# ==============================================================================
+# FreeTokenLab — Python Runtime Dependencies (aligned with FreeToken v0.2.4)
+# Tracked automatically by Dependabot (.github/dependabot.yml)
+# ==============================================================================
+apache-tvm-ffi==0.1.13.post3
+einops>=0.8,<1
+# fastapi 0.142+ has a known OpenTelemetry incompatibility with opentelemetry-api 1.46
+fastapi>=0.115,<0.142
+flashlib==0.4.0
+gguf>=0.19,<1
+huggingface_hub>=1.5,<2
+modelscope>=1.37,<2
+msgpack>=1.1,<2
+numpy>=2.0,<3
+openai>=2.0,<3
+partial-json-parser>=0.2,<1
+pillow>=10,<13
+prompt_toolkit>=3.0,<4
+pydantic>=2.9,<3
+pyzmq>=27,<28
+safetensors>=0.6,<1
+tqdm>=4.66,<5
+transformers>=5.18,<5.19
+uvicorn>=0.30,<1
+fire>=0.7,<1
+rich>=13.9,<15
+requests>=2.32,<3

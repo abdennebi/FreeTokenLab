@@ -12,6 +12,7 @@ on:
     paths:
       - 'Dockerfile'
       - 'Dockerfile.dsh'
+      - 'requirements.txt'
       - 'docker-compose.yml'
       - '.dockerignore'
       - 'Makefile'
@@ -20,13 +21,13 @@ on:
   workflow_dispatch:
     inputs:
       freetoken_ref:
-        description: 'FreeToken Git tag/ref (e.g. v0.1.2)'
+        description: 'FreeToken Git tag/ref (laisser vide pour la dernière version upstream)'
         required: false
-        default: 'v0.1.2'
+        default: ''
       dsh_version:
-        description: 'DSH npm version (e.g. 0.2.1-rc.2)'
+        description: 'DSH npm version (laisser vide pour la dernière version upstream)'
         required: false
-        default: '0.2.1-rc.2'
+        default: ''
       platforms:
         description: 'Target architectures (comma-separated)'
         required: false
@@ -35,6 +36,10 @@ on:
         description: 'Push images to GHCR'
         type: boolean
         default: true
+
+concurrency:
+  group: build-publish-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
@@ -51,7 +56,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -63,16 +68,16 @@ jobs:
           df -h
 
       - name: Set up QEMU for Multi-Architecture Emulation
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
         with:
           platforms: linux/amd64,linux/arm64
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Log in to GitHub Container Registry (GHCR)
         if: ${{ github.event_name != 'pull_request' && (github.event.inputs.push != 'false') }}
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -92,9 +97,9 @@ jobs:
           elif [[ "${{ github.ref }}" =~ ^refs/tags/v ]]; then
             FT_VERSION="${{ github.ref_name }}"
           else
-            FT_VERSION=$(curl -s https://api.github.com/repos/FlashML-org/FreeToken/releases/latest | jq -r '.tag_name // empty')
+            FT_VERSION=$(curl -fsSL https://api.github.com/repos/FlashML-org/FreeToken/releases/latest 2>/dev/null | jq -r '.tag_name // empty' || true)
             if [ -z "$FT_VERSION" ] || [ "$FT_VERSION" == "null" ]; then
-              FT_VERSION=$(curl -s https://api.github.com/repos/FlashML-org/FreeToken/tags | jq -r '.[0].name // "v0.1.2"')
+              FT_VERSION=$(curl -fsSL https://api.github.com/repos/FlashML-org/FreeToken/tags 2>/dev/null | jq -r '.[0].name // "v0.2.4"' || echo "v0.2.4")
             fi
           fi
 
@@ -104,20 +109,20 @@ jobs:
           elif [[ "${{ github.ref }}" =~ ^refs/tags/dsh-v ]]; then
             DSH_VER="${GITHUB_REF_NAME#dsh-v}"
           else
-            DSH_VER=$(curl -s https://registry.npmjs.org/@deepseek-ai/dsh | jq -r '."dist-tags".latest // "0.1.1-rc.2"')
+            DSH_VER=$(curl -fsSL https://registry.npmjs.org/@deepseek-ai/dsh 2>/dev/null | jq -r '."dist-tags".latest // "0.2.2-rc.5"' || echo "0.2.2-rc.5")
           fi
 
           echo "Pinned FreeToken Tag: $FT_VERSION"
           echo "Pinned DSH Version: $DSH_VER"
-          echo "ft_version=$FT_VERSION" >> $GITHUB_OUTPUT
-          echo "dsh_version=$DSH_VER" >> $GITHUB_OUTPUT
+          echo "ft_version=$FT_VERSION" >> "$GITHUB_OUTPUT"
+          echo "dsh_version=$DSH_VER" >> "$GITHUB_OUTPUT"
 
       # ------------------------------------------------------------------------
       # 2. Build and Push FreeToken GPU Image (Exact Tag)
       # ------------------------------------------------------------------------
       - name: Extract Docker metadata for FreeToken
         id: meta_ft
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/freetoken
           tags: |
@@ -125,7 +130,7 @@ jobs:
             type=sha,format=short,prefix=sha-
 
       - name: Build and Push FreeToken Image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile
@@ -143,7 +148,7 @@ jobs:
       # ------------------------------------------------------------------------
       - name: Extract Docker metadata for DSH
         id: meta_dsh
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/freetoken-dsh
           tags: |
@@ -152,7 +157,7 @@ jobs:
             type=sha,format=short,prefix=sha-
 
       - name: Build and Push DSH Image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile.dsh

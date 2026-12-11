@@ -17,9 +17,9 @@ if command -v apt-get &>/dev/null; then
 fi
 
 echo "========================================================"
-echo "  2. Installation de Node.js LTS (v22.23.2+)"
+echo "  2. Installation de Node.js LTS (v22.24.0+)"
 echo "========================================================"
-NODE_VERSION="v22.23.2"
+NODE_VERSION="v22.24.0"
 if ! command -v node &>/dev/null || [[ "$(node -v)" < "v22.19.0" ]]; then
     echo "→ Téléchargement et extraction de Node.js $NODE_VERSION dans ~/.local/..."
     TMP_NODE_DIR=$(mktemp -d)
@@ -35,9 +35,10 @@ fi
 echo "========================================================"
 echo "  3. Installation de nono (Sandbox Kernel Landlock)"
 echo "========================================================"
+NONO_VERSION="${NONO_VERSION:-v0.83.0}"
 if ! command -v nono &>/dev/null; then
-    echo "→ Installation de nono (https://nono.sh)..."
-    curl -fsSL https://nono.sh/install.sh | sh
+    echo "→ Installation de nono ${NONO_VERSION} (https://nono.sh)..."
+    curl -fsSL https://nono.sh/install.sh | NONO_VERSION="${NONO_VERSION}" sh
     export PATH="$HOME/.local/bin:$PATH"
 fi
 echo "✓ nono $(nono --version) prêt."
@@ -55,7 +56,8 @@ echo "✓ uv $(uv --version) prêt."
 echo "========================================================"
 echo "  5. Création de l'environnement virtuel Python 3.12"
 echo "========================================================"
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../FreeToken" 2>/dev/null && pwd || pwd)"
+LAB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "${LAB_DIR}/../FreeToken" 2>/dev/null && pwd || pwd)"
 cd "$REPO_ROOT"
 
 if [ ! -d ".venv" ]; then
@@ -70,11 +72,15 @@ echo "========================================================"
 echo "  6. Installation de PyTorch CUDA et dépendances"
 echo "========================================================"
 echo "→ Installation de PyTorch et des kernels Triton/SGLang..."
-uv pip install --upgrade pip setuptools wheel ninja cmake
-uv pip install torch==2.11.0+cu130 torchvision torchaudio --index-url https://download.pytorch.org/whl/cu130 || \
+uv pip install --upgrade pip "setuptools>=77" wheel ninja cmake
+uv pip install torch==2.14.1+cu130 "torchvision>=0.29,<0.30" torchaudio --index-url https://download.pytorch.org/whl/cu130 || \
 uv pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
 
-uv pip install "sglang-kernel>=0.4.5" || true
-uv pip install transformers accelerate safetensors huggingface_hub fastapi uvicorn pydantic requests rich fire
+uv pip install "sglang-kernel==0.4.9" || true
+if [ -f "${LAB_DIR}/requirements.txt" ]; then
+    uv pip install -r "${LAB_DIR}/requirements.txt"
+else
+    uv pip install transformers accelerate safetensors huggingface_hub fastapi uvicorn pydantic requests rich fire
+fi
 
 echo "✅ Étape 1 terminée avec succès."

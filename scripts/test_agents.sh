@@ -4,7 +4,8 @@
 # ==============================================================================
 set -euo pipefail
 
-source "$HOME/Repos/FreeTokenLab/env.sh"
+LAB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "${LAB_DIR}/env.sh"
 
 echo "========================================================"
 echo "  🧪 Test 1: Pi Coding Agent (Non-interactif)"

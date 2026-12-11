@@ -5,9 +5,10 @@
 set -euo pipefail
 
 export PATH="$HOME/.local/bin:$PATH"
+NONO_VERSION="${NONO_VERSION:-v0.83.0}"
 if ! command -v nono &>/dev/null; then
-    echo "→ nono n'est pas encore installé. Installation automatique..."
-    curl -fsSL https://nono.sh/install.sh | sh
+    echo "→ nono n'est pas encore installé. Installation automatique (${NONO_VERSION})..."
+    curl -fsSL https://nono.sh/install.sh | NONO_VERSION="${NONO_VERSION}" sh
     export PATH="$HOME/.local/bin:$PATH"
 fi
 

@@ -12,7 +12,7 @@ on:
         default: false
 
 jobs:
-  check-upstream-freetoken:
+  check-upstream-releases:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -20,129 +20,97 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Fetch Latest Upstream FreeToken Release
+      - name: Fetch Latest Upstream FreeToken & DSH Versions
         id: upstream
         run: |
           UPSTREAM_REPO="FlashML-org/FreeToken"
           echo "Vérification des releases de $UPSTREAM_REPO..."
-          
-          LATEST_RELEASE=$(curl -fsSL https://api.github.com/repos/${UPSTREAM_REPO}/releases/latest 2>/dev/null || true)
-          UPSTREAM_TAG=$(echo "$LATEST_RELEASE" | jq -r '.tag_name // empty')
-          
-          if [ -z "$UPSTREAM_TAG" ] || [ "$UPSTREAM_TAG" == "null" ]; then
-            UPSTREAM_TAG=$(curl -fsSL https://api.github.com/repos/${UPSTREAM_REPO}/tags | jq -r '.[0].name // "v0.1.2"')
-          fi
-          
-          echo "Dernier tag FreeToken : $UPSTREAM_TAG"
-          echo "upstream_tag=$UPSTREAM_TAG" >> $GITHUB_OUTPUT
 
-      - name: Check if Tag Already Processed
-        id: check_tag
-        run: |
-          UPSTREAM_TAG="${{ steps.upstream.outputs.upstream_tag }}"
-          FORCE_BUILD="${{ github.event.inputs.force_build }}"
-          
-          # Check if the tag is already pinned in docker-compose.yml
-          if grep -q "freetoken:${UPSTREAM_TAG}" docker-compose.yml && [ "$FORCE_BUILD" != "true" ]; then
-            echo "Tag $UPSTREAM_TAG déjà présent et épinglé dans docker-compose.yml. Aucun build nécessaire."
-            echo "need_build=false" >> $GITHUB_OUTPUT
-          else
-            echo "Nouveau tag FreeToken détecté ($UPSTREAM_TAG) !"
-            echo "need_build=true" >> $GITHUB_OUTPUT
+          LATEST_RELEASE=$(curl -fsSL "https://api.github.com/repos/${UPSTREAM_REPO}/releases/latest" 2>/dev/null || true)
+          FT_TAG=$(echo "$LATEST_RELEASE" | jq -r '.tag_name // empty')
+
+          if [ -z "$FT_TAG" ] || [ "$FT_TAG" == "null" ]; then
+            FT_TAG=$(curl -fsSL "https://api.github.com/repos/${UPSTREAM_REPO}/tags" | jq -r '.[0].name // "v0.2.4"')
           fi
 
-      - name: Create Git Tag & Trigger FreeToken Build
-        if: steps.check_tag.outputs.need_build == 'true'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const tag = '${{ steps.upstream.outputs.upstream_tag }}';
-            try {
-              await github.rest.git.createRef({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                ref: `refs/tags/${tag}`,
-                sha: context.sha
-              });
-            } catch (e) {
-              console.log('Tag existait déjà ou erreur creation ref:', e.message);
-            }
-            
-            await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: 'build-publish-ghcr.yml',
-              ref: context.ref,
-              inputs: {
-                freetoken_ref: tag,
-                push: true
-              }
-            });
-
-  check-upstream-dsh:
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      actions: write
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Fetch Latest DSH npm Release
-        id: dsh
-        run: |
           echo "Vérification des versions npm de @deepseek-ai/dsh..."
-          LATEST_DSH=$(curl -fsSL https://registry.npmjs.org/@deepseek-ai/dsh | jq -r '."dist-tags".latest // empty')
-          echo "Dernière version DSH disponible : $LATEST_DSH"
-          echo "dsh_version=$LATEST_DSH" >> $GITHUB_OUTPUT
+          DSH_VER=$(curl -fsSL https://registry.npmjs.org/@deepseek-ai/dsh | jq -r '."dist-tags".latest // "0.2.2-rc.5"')
 
-      - name: Check if DSH Tag Already Processed
-        id: check_dsh_tag
+          echo "Dernier tag FreeToken : $FT_TAG"
+          echo "Dernière version DSH  : $DSH_VER"
+          echo "ft_tag=$FT_TAG" >> "$GITHUB_OUTPUT"
+          echo "dsh_version=$DSH_VER" >> "$GITHUB_OUTPUT"
+
+      - name: Check if Either Version Needs Build
+        id: check
         run: |
-          DSH_VERSION="${{ steps.dsh.outputs.dsh_version }}"
+          FT_TAG="${{ steps.upstream.outputs.ft_tag }}"
+          DSH_VER="${{ steps.upstream.outputs.dsh_version }}"
           FORCE_BUILD="${{ github.event.inputs.force_build }}"
-          
-          # Check if the DSH version is already pinned in docker-compose.yml
-          if grep -q "freetoken-dsh:${DSH_VERSION}" docker-compose.yml && [ "$FORCE_BUILD" != "true" ]; then
-            echo "Version DSH $DSH_VERSION déjà présente et épinglée dans docker-compose.yml. Pas de nouveau build."
-            echo "need_build=false" >> $GITHUB_OUTPUT
-          else
-            echo "Nouvelle version DSH détectée ($DSH_VERSION) !"
-            echo "need_build=true" >> $GITHUB_OUTPUT
+
+          FT_CHANGED=false
+          DSH_CHANGED=false
+
+          if ! grep -q "freetoken:${FT_TAG}$" docker-compose.yml; then
+            echo "Nouveau tag FreeToken détecté ($FT_TAG) !"
+            FT_CHANGED=true
           fi
 
-      - name: Create Git Tag & Trigger DSH Build
-        if: steps.check_dsh_tag.outputs.need_build == 'true'
-        uses: actions/github-script@v7
+          if ! grep -q "freetoken-dsh:${DSH_VER}$" docker-compose.yml; then
+            echo "Nouvelle version DSH détectée ($DSH_VER) !"
+            DSH_CHANGED=true
+          fi
+
+          if [ "$FT_CHANGED" == "true" ] || [ "$DSH_CHANGED" == "true" ] || [ "$FORCE_BUILD" == "true" ]; then
+            echo "need_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "FreeToken ($FT_TAG) et DSH ($DSH_VER) sont déjà épinglés dans docker-compose.yml. Aucun build nécessaire."
+            echo "need_build=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          echo "ft_changed=$FT_CHANGED" >> "$GITHUB_OUTPUT"
+          echo "dsh_changed=$DSH_CHANGED" >> "$GITHUB_OUTPUT"
+
+      - name: Create Missing Git Tags & Trigger Combined Build
+        if: steps.check.outputs.need_build == 'true'
+        uses: actions/github-script@v9
         with:
           script: |
-            const version = '${{ steps.dsh.outputs.dsh_version }}';
-            const tag = `dsh-v${version}`;
-            try {
-              await github.rest.git.createRef({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                ref: `refs/tags/${tag}`,
-                sha: context.sha
-              });
-            } catch (e) {
-              console.log('Tag DSH existait déjà:', e.message);
+            const ftTag = '${{ steps.upstream.outputs.ft_tag }}';
+            const dshVersion = '${{ steps.upstream.outputs.dsh_version }}';
+            const ftChanged = '${{ steps.check.outputs.ft_changed }}' === 'true';
+            const dshChanged = '${{ steps.check.outputs.dsh_changed }}' === 'true';
+
+            const tagsToCreate = [];
+            if (ftChanged) tagsToCreate.push(ftTag);
+            if (dshChanged) tagsToCreate.push(`dsh-v${dshVersion}`);
+
+            for (const tag of tagsToCreate) {
+              try {
+                await github.rest.git.createRef({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  ref: `refs/tags/${tag}`,
+                  sha: context.sha
+                });
+                console.log(`Tag créé : ${tag}`);
+              } catch (e) {
+                console.log(`Tag ${tag} existait déjà ou erreur création ref:`, e.message);
+              }
             }
-            
+
             await github.rest.actions.createWorkflowDispatch({
               owner: context.repo.owner,
               repo: context.repo.repo,
               workflow_id: 'build-publish-ghcr.yml',
               ref: context.ref,
               inputs: {
-                dsh_version: version,
+                freetoken_ref: ftTag,
+                dsh_version: dshVersion,
                 push: true
               }
             });

@@ -8,8 +8,8 @@
         "baseURL": "http://127.0.0.1:1919/v1"
       },
       "models": {
-        "Ornith-1.5-35B-A3B-NVFP4": {
-          "name": "Ornith-1.5-35B-A3B-NVFP4",
+        "Qwen4-35B-A3B-NVFP4": {
+          "name": "Qwen4-35B-A3B-NVFP4",
           "limit": {
             "context": 32768,
             "output": 4096
@@ -18,7 +18,7 @@
       }
     }
   },
-  "model": "freetoken/Ornith-1.5-35B-A3B-NVFP4",
+  "model": "freetoken/Qwen4-35B-A3B-NVFP4",
   "compaction": {
     "auto": true,
     "threshold": 0.8

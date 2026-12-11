@@ -4,19 +4,21 @@
 # ==============================================================================
 set -euo pipefail
 
-MODEL="${1:-ornith-ai/Ornith-1.5-35B-A3B-NVFP4}"
+MODEL="${1:-RadixArk/Qwen4-35B-A3B-NVFP4}"
 PORT="${2:-1919}"
 CONTAINER_NAME="freetoken-server"
+HF_CACHE_DIR="${HF_CACHE_DIR:-$HOME/.cache/huggingface}"
+mkdir -p "$HF_CACHE_DIR"
 
 echo "========================================================"
 echo "  Démarrage de FreeToken (Docker GPU - Mode Optimisé)"
 echo "========================================================"
 echo "  • Modèle             : $MODEL"
 echo "  • Port               : $PORT"
-echo "  • Memory Ratio       : 0.92"
+echo "  • Memory Ratio       : 0.85"
 echo "  • Max Prefill Length : 1024"
-echo "  • MoE Cache Size     : 800 slots"
-echo "  • KV Cache Tokens    : 65536 (64k context)"
+echo "  • MoE Strategy       : auto (PLE=disk, Embed=host)"
+echo "  • KV Cache Tokens    : 32768 (32k context)"
 echo "  • ulimits            : memlock=unlimited, stack=64MB"
 echo "========================================================"
 
@@ -34,17 +36,21 @@ docker run -d \
   --ulimit memlock=-1:-1 \
   --ulimit stack=67108864 \
   --name "$CONTAINER_NAME" \
-  -p "${PORT}:1919" \
-  -v /mnt/storage/huggingface:/mnt/storage/huggingface \
-  -v /mnt/storage/huggingface:/root/.cache/huggingface \
+  -p "127.0.0.1:${PORT}:1919" \
+  -v "${HF_CACHE_DIR}:/mnt/storage/huggingface" \
+  -v "${HF_CACHE_DIR}:/root/.cache/huggingface" \
   -e HF_HOME=/mnt/storage/huggingface \
-  ghcr.io/abdennebi/freetoken:v0.1.2 \
-  --model "$MODEL" \
-  --moe-backend auto \
-  --moe-cache-size 800 \
-  --num-tokens 65536 \
+  ghcr.io/abdennebi/freetoken:v0.2.4 \
+  --model-path "$MODEL" \
+  --text-model-only \
+  --moe-strategy auto \
+  --ple-backend disk \
+  --embed-weights host \
+  --max-running-requests 1 \
+  --cuda-graph-max-bs 1 \
+  --num-tokens 32768 \
   --max-prefill-length 1024 \
-  --memory-ratio 0.92 \
+  --memory-ratio 0.85 \
   --host 0.0.0.0 \
   --port 1919
 

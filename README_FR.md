@@ -5,7 +5,7 @@
 [![Landlock LSM Noyau](https://img.shields.io/badge/nono-Confinement%20Noyau%20Landlock-success.svg)](https://nono.sh)
 [![Docker Multi-Arch](https://img.shields.io/badge/Architecture-AMD64%20%7C%20ARM64-blue.svg)](https://github.com/abdennebi/FreeTokenLab/pkgs/container/freetoken)
 [![CUDA 13.0](https://img.shields.io/badge/NVIDIA-CUDA%2013.0-green.svg)](https://developer.nvidia.com/cuda-toolkit)
-[![DeepSeek Harness](https://img.shields.io/badge/DSH-v0.1.1--rc.2-blueviolet.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![DeepSeek Harness](https://img.shields.io/badge/DSH-v0.2.2--rc.5-blueviolet.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![Dependabot](https://img.shields.io/badge/Dependabot-Actif-brightgreen.svg?logo=dependabot)](https://github.com/abdennebi/FreeTokenLab/security/dependabot)
 [![License](https://img.shields.io/badge/Licence-Apache%202.0-orange.svg)](LICENSE)
 [![English Documentation](https://img.shields.io/badge/Lang-English-blue.svg)](README.md)
@@ -63,7 +63,7 @@ flowchart TD
 ## 🌟 Points Forts
 
 - **🚀 Expérience One-Click Instantanée** : Démarrage complet de la stack (moteur GPU + Web UI DSH sécurisée) en une seule commande (`make up`).
-- **🧠 Modèle MoE 35B sur GPU 8 Go** : Fait tourner **`Ornith-1.5-35B-A3B-NVFP4`** avec un **contexte de 65 536 tokens (64k)** grâce au cache MoE intelligent (800 slots experts en VRAM, streaming dynamique du reste via PCIe).
+- **🧠 Modèle MoE 35B sur GPU 8 Go** : Fait tourner **`RadixArk/Qwen4-35B-A3B-NVFP4`** avec un **contexte de 32 768 tokens (32k)** grâce au cache MoE automatique (`--moe-strategy auto`, `--ple-backend disk`, `--embed-weights host`), ~27,8 tok/s sur RTX 3070 8 Go.
 - **🌐 Interface Web DeepSeek Harness** : Environnement complet dans le navigateur (`http://127.0.0.1:8080`) avec chat interactif, explorateur de fichiers, visualiseur de diffs git et historique de sessions.
 - **📦 Images Pré-compilées Multi-Arch** : Aucune compilation locale requise ; les images `linux/amd64` et `linux/arm64` sont téléchargées directement depuis **GHCR.io**.
 
@@ -76,7 +76,7 @@ flowchart LR
     subgraph MachineHote ["Machine Hôte"]
         Navigateur["🌐 Navigateur Web\nhttp://127.0.0.1:8080"]
         DossierProjet["📁 Répertoire du Projet\n(/workspace/project)"]
-        CacheHF["💾 Cache Modèles\n(/mnt/storage/huggingface)"]
+        CacheHF["💾 Cache Modèles\n(HF_CACHE_DIR / ~/.cache/huggingface)"]
     end
 
     subgraph StackDocker ["Stack Docker Compose (One-Click)"]

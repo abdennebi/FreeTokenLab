@@ -21,8 +21,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Install uv package manager
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+# Install pinned uv package manager
+COPY --from=ghcr.io/astral-sh/uv:0.13.14 /uv /uvx /bin/
 
 WORKDIR /workspace
 
@@ -33,36 +33,16 @@ ENV VIRTUAL_ENV=/opt/venv
 RUN uv venv --python 3.12 $VIRTUAL_ENV
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
-RUN uv pip install --upgrade pip setuptools wheel ninja cmake && \
-    uv pip install torch==2.11.0+cu130 torchvision torchaudio --index-url https://download.pytorch.org/whl/cu130 && \
-    uv pip install cuda-toolkit nvidia-cuda-crt nvidia-cuda-nvcc nvidia-cuda-runtime && \
-    uv pip install sglang-kernel==0.4.5
+RUN uv pip install --upgrade pip "setuptools>=77" wheel ninja cmake && \
+    uv pip install torch==2.14.1+cu130 "torchvision>=0.29,<0.30" torchaudio --index-url https://download.pytorch.org/whl/cu130 && \
+    uv pip install cuda-toolkit nvidia-cuda-crt nvidia-cuda-nvcc nvidia-cuda-runtime nvidia-cuda-cccl && \
+    uv pip install sglang-kernel==0.4.9
 
 # ------------------------------------------------------------------------------
 # Layer 3: Third-Party Dependencies (Heavy: ~2 GB, Cached permanently)
 # ------------------------------------------------------------------------------
-RUN uv pip install \
-    "numpy>=2.0,<2.5" \
-    "transformers>=5.5,<6" \
-    "fastapi>=0.115,<1" \
-    "uvicorn>=0.30,<1" \
-    "pydantic>=2.9,<3" \
-    "safetensors>=0.6,<1" \
-    "huggingface_hub>=1.5,<2" \
-    "modelscope>=1.37,<2" \
-    "msgpack>=1.1,<2" \
-    "pyzmq>=27,<28" \
-    "prompt_toolkit>=3.0,<4" \
-    "einops>=0.8,<1" \
-    "gguf>=0.19,<1" \
-    "flashlib==0.3.0" \
-    "apache-tvm-ffi==0.1.13.post3" \
-    "partial-json-parser>=0.2,<1" \
-    "openai>=2.0,<3" \
-    "tqdm>=4.66,<5" \
-    "fire" \
-    "rich" \
-    "requests"
+COPY requirements.txt /tmp/requirements.txt
+RUN uv pip install -r /tmp/requirements.txt && rm -f /tmp/requirements.txt
 
 # ------------------------------------------------------------------------------
 # Layer 4: CUDA Symlinks & Runtime Environment Variables (Cached permanently)
@@ -72,6 +52,7 @@ RUN python3 -c "import os, glob; [os.symlink(f, f.rsplit('.', 1)[0]) for f in gl
 
 ENV CUDA_HOME=/opt/venv/lib/python3.12/site-packages/nvidia/cu13
 ENV PATH="$CUDA_HOME/bin:$PATH"
+ENV CPATH="$CUDA_HOME/include/cccl:$CUDA_HOME/include"
 ENV LIBRARY_PATH="$CUDA_HOME/lib:$CUDA_HOME/lib64:/opt/venv/lib/python3.12/site-packages/nvidia/cuda_runtime/lib:${LIBRARY_PATH}"
 ENV LD_LIBRARY_PATH="$CUDA_HOME/lib:$CUDA_HOME/lib64:/opt/venv/lib/python3.12/site-packages/nvidia/cuda_runtime/lib:/usr/local/cuda/lib64"
 ENV FREETOKEN_ALLOW_CUDA_MISMATCH=1
@@ -81,7 +62,7 @@ ENV HF_HOME=/mnt/storage/huggingface
 # Layer 5 (TOP LAYER ONLY): FreeToken Source & Native C++ Compilation (~20 MB, rebuilds in <15s)
 # ------------------------------------------------------------------------------
 ARG FREETOKEN_REPO=https://github.com/FlashML-org/FreeToken.git
-ARG FREETOKEN_REF=v0.1.2
+ARG FREETOKEN_REF=v0.2.4
 
 RUN git clone --depth 1 --branch ${FREETOKEN_REF} ${FREETOKEN_REPO} /workspace/FreeToken || \
     git clone --depth 1 ${FREETOKEN_REPO} /workspace/FreeToken
@@ -94,4 +75,4 @@ RUN uv pip install -e . --no-build-isolation --no-deps
 EXPOSE 1919
 
 ENTRYPOINT ["ft", "serve"]
-CMD ["--model", "ornith-ai/Ornith-1.5-35B-A3B-NVFP4", "--moe-backend", "auto", "--moe-cache-size", "800", "--num-tokens", "32768", "--max-prefill-length", "2048", "--memory-ratio", "0.85", "--host", "0.0.0.0", "--port", "1919"]
+CMD ["--model-path", "RadixArk/Qwen4-35B-A3B-NVFP4", "--text-model-only", "--moe-strategy", "auto", "--ple-backend", "disk", "--embed-weights", "host", "--max-running-requests", "1", "--cuda-graph-max-bs", "1", "--num-tokens", "32768", "--max-prefill-length", "1024", "--memory-ratio", "0.85", "--host", "0.0.0.0", "--port", "1919"]

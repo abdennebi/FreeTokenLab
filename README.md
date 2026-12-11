@@ -5,7 +5,7 @@
 [![Kernel Landlock LSM](https://img.shields.io/badge/nono-Landlock%20Kernel%20Sandbox-success.svg)](https://nono.sh)
 [![Docker Multi-Arch](https://img.shields.io/badge/Architecture-AMD64%20%7C%20ARM64-blue.svg)](https://github.com/abdennebi/FreeTokenLab/pkgs/container/freetoken)
 [![CUDA 13.0](https://img.shields.io/badge/NVIDIA-CUDA%2013.0-green.svg)](https://developer.nvidia.com/cuda-toolkit)
-[![DeepSeek Harness](https://img.shields.io/badge/DSH-v0.1.1--rc.2-blueviolet.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![DeepSeek Harness](https://img.shields.io/badge/DSH-v0.2.2--rc.5-blueviolet.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![Dependabot](https://img.shields.io/badge/Dependabot-Enabled-brightgreen.svg?logo=dependabot)](https://github.com/abdennebi/FreeTokenLab/security/dependabot)
 [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg)](LICENSE)
 [![French Documentation](https://img.shields.io/badge/Lang-Français-red.svg)](README_FR.md)
@@ -65,7 +65,7 @@ flowchart TD
 ## 🌟 Key Highlights
 
 - **🚀 Instant One-Click Experience**: Launch the inference server and the secured agent Web UI with a single command (`make up`).
-- **🧠 35B Parameter MoE on 8 GB VRAM**: Runs **`Ornith-1.5-35B-A3B-NVFP4`** with **65,536 tokens context window** using intelligent MoE expert cache offloading (800 expert slots in VRAM, 256 dynamically streamed).
+- **🧠 35B Parameter MoE on 8 GB VRAM**: Runs **`RadixArk/Qwen4-35B-A3B-NVFP4`** with a **32,768 tokens context window** using automatic MoE expert cache offloading (`--moe-strategy auto`, `--ple-backend disk`, `--embed-weights host`), ~27.8 tok/s on RTX 3070 8 GB.
 - **🌐 DeepSeek Harness Web UI**: Full-featured in-browser coding IDE (`http://127.0.0.1:8080`) with chat, session tree, workspace tree, and live diff visualizer.
 - **📦 Pre-Built Multi-Arch Images**: No local compilation required; images for `linux/amd64` and `linux/arm64` are pulled directly from GHCR.io.
 
@@ -78,7 +78,7 @@ flowchart LR
     subgraph Host ["Host Machine"]
         Browser["🌐 Web Browser\nhttp://127.0.0.1:8080"]
         ProjectDir["📁 Project Workspace\n(/workspace/project)"]
-        HFCache["💾 Model Cache\n(/mnt/storage/huggingface)"]
+        HFCache["💾 Model Cache\n(HF_CACHE_DIR / ~/.cache/huggingface)"]
     end
 
     subgraph DockerCompose ["Docker Compose Stack (One-Click)"]

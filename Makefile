@@ -6,15 +6,15 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 # Variables
-MODEL ?= ornith-ai/Ornith-1.5-35B-A3B-NVFP4
+MODEL ?= RadixArk/Qwen4-35B-A3B-NVFP4
 PORT ?= 1919
 DSH_PORT ?= 8080
 IMAGE_NAME ?= freetoken
 REGISTRY ?= ghcr.io
 OWNER ?= abdennebi
-TAG ?= latest
-FREETOKEN_REF ?= main
-DSH_VERSION ?= 0.2.1-rc.2
+TAG ?= v0.2.4
+FREETOKEN_REF ?= v0.2.4
+DSH_VERSION ?= 0.2.2-rc.5
 PLATFORMS ?= linux/amd64,linux/arm64
 PROMPT ?= "Analyse le projet et liste les points clés d'architecture"
 
@@ -87,20 +87,20 @@ dsh-headless-secure: ## Exécute une tâche DSH headless isolée avec nono (ex: 
 docker-build-all: docker-build docker-build-dsh ## Compile localement les deux images Docker (Moteur GPU + DSH Web)
 
 .PHONY: docker-build
-docker-build: ## Compile localement l'image Docker FreeToken GPU (ex: make docker-build FREETOKEN_REF=main)
+docker-build: ## Compile localement l'image Docker FreeToken GPU (ex: make docker-build FREETOKEN_REF=v0.2.4)
 	@echo -e "$(GREEN)→ Compilation locale de $(REGISTRY)/$(OWNER)/$(IMAGE_NAME) (ref: $(FREETOKEN_REF))...$(RESET)"
 	@docker compose build --build-arg FREETOKEN_REF=$(FREETOKEN_REF) freetoken
 
 .PHONY: docker-build-dsh
-docker-build-dsh: ## Compile localement l'image Docker DeepSeek Harness Web (ex: make docker-build-dsh DSH_VERSION=0.2.1-rc.2)
+docker-build-dsh: ## Compile localement l'image Docker DeepSeek Harness Web (ex: make docker-build-dsh DSH_VERSION=0.2.2-rc.5)
 	@echo -e "$(GREEN)→ Compilation locale de $(REGISTRY)/$(OWNER)/freetoken-dsh (version: $(DSH_VERSION))...$(RESET)"
 	@docker compose build --build-arg DSH_VERSION=$(DSH_VERSION) dsh
 
 .PHONY: docker-multiarch
 docker-multiarch: ## Construit et publie les images Multi-Arch (linux/amd64,linux/arm64) sur GHCR
 	@echo -e "$(GREEN)→ Construction Multi-Arch $(PLATFORMS) pour FreeToken et DSH...$(RESET)"
-	@docker buildx build --platform $(PLATFORMS) -t $(REGISTRY)/$(OWNER)/$(IMAGE_NAME):$(TAG) --push .
-	@docker buildx build --platform $(PLATFORMS) -t $(REGISTRY)/$(OWNER)/freetoken-dsh:latest -f Dockerfile.dsh --push .
+	@docker buildx build --platform $(PLATFORMS) --build-arg FREETOKEN_REF=$(FREETOKEN_REF) -t $(REGISTRY)/$(OWNER)/$(IMAGE_NAME):$(TAG) --push .
+	@docker buildx build --platform $(PLATFORMS) --build-arg DSH_VERSION=$(DSH_VERSION) -t $(REGISTRY)/$(OWNER)/freetoken-dsh:$(DSH_VERSION) -f Dockerfile.dsh --push .
 	@echo -e "$(GREEN)✅ Publication Multi-Arch terminée sur $(REGISTRY)/$(OWNER)/$(RESET)"
 
 # ==============================================================================

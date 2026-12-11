@@ -1,6 +1,6 @@
 agent-default-model:
   provider: freetoken
-  model: Ornith-1.5-35B-A3B-NVFP4
+  model: Qwen4-35B-A3B-NVFP4
 
 llm-deepseek:
   baseURL: http://127.0.0.1:1919/v1
@@ -8,17 +8,17 @@ llm-deepseek:
 llm-pi-ai:
   providers:
     freetoken:
-      displayName: "FreeToken Local (Ornith 35B)"
+      displayName: "FreeToken Local (Qwen4 35B-A3B)"
       api: openai-completions
       apiKey: "sk-freetoken"
       apiKeyEnv: FREETOKEN_API_KEY
       baseURL: http://127.0.0.1:1919/v1
-      defaultContextWindow: 65536
+      defaultContextWindow: 32768
       defaultMaxTokens: 8192
       models:
-        - id: Ornith-1.5-35B-A3B-NVFP4
-          name: "Ornith-1.5-35B-A3B-NVFP4"
-          contextWindow: 65536
+        - id: Qwen4-35B-A3B-NVFP4
+          name: "Qwen4-35B-A3B-NVFP4"
+          contextWindow: 32768
           maxTokens: 8192
           input:
             - text

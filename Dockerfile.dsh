@@ -27,8 +27,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     bash \
     && rm -rf /var/lib/apt/lists/*
 
-# Install nono CLI globally
-RUN curl -fsSL https://nono.sh/install.sh | NONO_INSTALL_DIR=/usr/local/bin sh
+# Install pinned nono CLI globally (SHA-256 verified by installer)
+ARG NONO_VERSION=v0.83.0
+RUN curl -fsSL https://nono.sh/install.sh | NONO_VERSION=${NONO_VERSION} NONO_INSTALL_DIR=/usr/local/bin sh
 
 # ------------------------------------------------------------------------------
 # Layer 2: Create Dedicated 'dsh' Non-Root User & nono state directory
@@ -56,7 +57,7 @@ EXPOSE 8080
 # ------------------------------------------------------------------------------
 # Layer 4 (TOP LAYER ONLY): DSH Package Installation (~15 MB, rebuilds in ~3s)
 # ------------------------------------------------------------------------------
-ARG DSH_VERSION=0.2.1-rc.2
+ARG DSH_VERSION=0.2.2-rc.5
 RUN npm install -g @deepseek-ai/dsh@${DSH_VERSION} --omit=dev --no-audit --no-fund
 
 # Switch to unprivileged dsh user
