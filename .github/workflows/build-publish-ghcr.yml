@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       freetoken_ref:
-        description: 'FreeToken Git tag/ref (laisser vide pour la dernière version upstream)'
+        description: 'FreeToken : tag, branche ou SHA, sans "/" (laisser vide pour la dernière version upstream)'
         required: false
         default: ''
       dsh_version:
@@ -88,29 +88,66 @@ jobs:
       # ------------------------------------------------------------------------
       - name: Resolve Upstream Versions
         id: versions
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_FT: ${{ github.event.inputs.freetoken_ref }}
+          INPUT_DSH: ${{ github.event.inputs.dsh_version }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # 1. Resolve FreeToken version
-          if [ -n "${{ github.event.inputs.freetoken_ref }}" ]; then
-            FT_VERSION="${{ github.event.inputs.freetoken_ref }}"
-          elif [ "${{ github.event_name }}" == "release" ]; then
-            FT_VERSION="${{ github.event.release.tag_name }}"
-          elif [[ "${{ github.ref }}" =~ ^refs/tags/v ]]; then
-            FT_VERSION="${{ github.ref_name }}"
+          set -euo pipefail
+          # Règle : une version explicite (input, tag, release) l'emporte. Sinon :
+          #  - workflow_dispatch sans input -> dernière version amont
+          #  - push sur une branche / tag de l'autre composant -> version déjà épinglée
+          # Aucune valeur de repli codée en dur : si la résolution échoue, le job échoue.
+          # Les versions déjà épinglées sont lues sur la pointe de main, pas sur le commit
+          # construit : un tag peut pointer sur un commit ancien et ferait régresser main.
+          git fetch --quiet origin main
+          pinned() { git show origin/main:docker-compose.yml | sed -nE "s|^[[:space:]]*image: ghcr.io/[^/]+/$1:(.+)$|\1|p" | head -n1; }
+          gh_api() { curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/$1"; }
+          latest_ft() {
+            local tag
+            tag=$(gh_api repos/FlashML-org/FreeToken/releases/latest | jq -r '.tag_name // empty' || true)
+            [ -n "$tag" ] || tag=$(gh_api repos/FlashML-org/FreeToken/tags | jq -r '.[0].name // empty')
+            echo "$tag"
+          }
+          latest_dsh() { curl -fsSL https://registry.npmjs.org/@deepseek-ai/dsh | jq -r '."dist-tags".latest // empty'; }
+
+          # 1. FreeToken
+          if [ -n "$INPUT_FT" ]; then
+            FT_VERSION="$INPUT_FT"
+          elif [ "$EVENT_NAME" == "release" ]; then
+            FT_VERSION="$RELEASE_TAG"
+          elif [[ "$GITHUB_REF" =~ ^refs/tags/v ]]; then
+            FT_VERSION="$GITHUB_REF_NAME"
+          elif [ "$EVENT_NAME" == "workflow_dispatch" ]; then
+            FT_VERSION=$(latest_ft)
           else
-            FT_VERSION=$(curl -fsSL https://api.github.com/repos/FlashML-org/FreeToken/releases/latest 2>/dev/null | jq -r '.tag_name // empty' || true)
-            if [ -z "$FT_VERSION" ] || [ "$FT_VERSION" == "null" ]; then
-              FT_VERSION=$(curl -fsSL https://api.github.com/repos/FlashML-org/FreeToken/tags 2>/dev/null | jq -r '.[0].name // "v0.2.4"' || echo "v0.2.4")
-            fi
+            FT_VERSION=$(pinned freetoken)
           fi
 
-          # 2. Resolve DSH version
-          if [ -n "${{ github.event.inputs.dsh_version }}" ]; then
-            DSH_VER="${{ github.event.inputs.dsh_version }}"
-          elif [[ "${{ github.ref }}" =~ ^refs/tags/dsh-v ]]; then
+          # 2. DSH
+          if [ -n "$INPUT_DSH" ]; then
+            DSH_VER="$INPUT_DSH"
+          elif [[ "$GITHUB_REF" =~ ^refs/tags/dsh-v ]]; then
             DSH_VER="${GITHUB_REF_NAME#dsh-v}"
+          elif [ "$EVENT_NAME" == "workflow_dispatch" ]; then
+            DSH_VER=$(latest_dsh)
           else
-            DSH_VER=$(curl -fsSL https://registry.npmjs.org/@deepseek-ai/dsh 2>/dev/null | jq -r '."dist-tags".latest // "0.2.2-rc.5"' || echo "0.2.2-rc.5")
+            DSH_VER=$(pinned freetoken-dsh)
           fi
+
+          if [ -z "$FT_VERSION" ] || [ -z "$DSH_VER" ]; then
+            echo "::error::Impossible de résoudre les versions (FreeToken='$FT_VERSION', DSH='$DSH_VER')"
+            exit 1
+          fi
+          # Format sûr pour le shell et valide comme tag Docker (accepte tags, branches sans "/", SHA).
+          for v in "$FT_VERSION" "$DSH_VER"; do
+            if ! [[ "$v" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
+              echo "::error::Format de version inattendu : '$v'"
+              exit 1
+            fi
+          done
 
           echo "Pinned FreeToken Tag: $FT_VERSION"
           echo "Pinned DSH Version: $DSH_VER"
@@ -173,24 +210,50 @@ jobs:
       # ------------------------------------------------------------------------
       # 4. Rewrite and Pin docker-compose.yml with Exact Version Tags
       # ------------------------------------------------------------------------
-      - name: Pin Image Tags in docker-compose.yml & Commit
+      - name: Pin Versions in Repository Files & Commit
+        # On épingle uniquement depuis main, un tag ou une release : un build lancé
+        # depuis une branche de travail ne doit pas réécrire main.
+        if: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'release') && github.event.inputs.push != 'false' }}
+        env:
+          FT_VER: ${{ steps.versions.outputs.ft_version }}
+          DSH_VER: ${{ steps.versions.outputs.dsh_version }}
+          OWNER: ${{ github.repository_owner }}
         run: |
-          FT_VER="${{ steps.versions.outputs.ft_version }}"
-          DSH_VER="${{ steps.versions.outputs.dsh_version }}"
-          OWNER="${{ github.repository_owner }}"
-
-          echo "Rewriting docker-compose.yml with pinned tags..."
-          sed -i "s|image: ghcr.io/${OWNER}/freetoken:.*|image: ghcr.io/${OWNER}/freetoken:${FT_VER}|g" docker-compose.yml
-          sed -i "s|image: ghcr.io/${OWNER}/freetoken-dsh:.*|image: ghcr.io/${OWNER}/freetoken-dsh:${DSH_VER}|g" docker-compose.yml
+          set -euo pipefail
+          # Le badge shields.io échappe les tirets en les doublant.
+          DSH_BADGE="${DSH_VER//-/--}"
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          if ! git diff --quiet docker-compose.yml; then
-            echo "Changes detected in docker-compose.yml. Committing and pushing..."
-            git add docker-compose.yml
-            git commit -m "chore(compose): pin images to freetoken:${FT_VER} and dsh:${DSH_VER} [skip ci]"
-            git push origin HEAD:${{ github.ref_name }} || git push origin HEAD:main
-          else
-            echo "docker-compose.yml already contains the latest pinned tags. No commit needed."
-          fi
+          # On épingle sur la pointe de main (un tag pointe souvent sur un commit antérieur).
+          # Si main avance entre-temps, le push est refusé : on repart de la nouvelle pointe.
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git checkout -B main origin/main
+
+            echo "Rewriting pinned versions (attempt ${attempt})..."
+            sed -i -E "s|image: ghcr.io/[^/]+/freetoken:.*|image: ghcr.io/${OWNER}/freetoken:${FT_VER}|" docker-compose.yml
+            sed -i -E "s|image: ghcr.io/[^/]+/freetoken-dsh:.*|image: ghcr.io/${OWNER}/freetoken-dsh:${DSH_VER}|" docker-compose.yml
+            sed -i -E "s|ghcr.io/[^/]+/freetoken:[^ ]+ |ghcr.io/${OWNER}/freetoken:${FT_VER} |" scripts/docker_run.sh
+            sed -i -E "s|^(TAG \?= ).*|\1${FT_VER}|; s|^(FREETOKEN_REF \?= ).*|\1${FT_VER}|; s|^(DSH_VERSION \?= ).*|\1${DSH_VER}|" Makefile
+            sed -i -E "s|^(ARG FREETOKEN_REF=).*|\1${FT_VER}|" Dockerfile
+            sed -i -E "s|^(ARG DSH_VERSION=).*|\1${DSH_VER}|" Dockerfile.dsh
+            sed -i -E "s|(badge/DSH-)v[^)]*-blueviolet|\1v${DSH_BADGE}-blueviolet|" README.md README_FR.md
+
+            if git diff --quiet; then
+              echo "Versions already pinned. No commit needed."
+              exit 0
+            fi
+
+            git add -A
+            git commit -m "chore(deps): pin freetoken:${FT_VER} and dsh:${DSH_VER} [skip ci]"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push refusé (main a avancé), nouvel essai..."
+            sleep $((attempt * 5))
+          done
+
+          echo "::error::Impossible de pousser l'épinglage des versions sur main après 5 essais"
+          exit 1

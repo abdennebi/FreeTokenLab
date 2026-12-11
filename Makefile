@@ -16,7 +16,7 @@ TAG ?= v0.2.4
 FREETOKEN_REF ?= v0.2.4
 DSH_VERSION ?= 0.2.2-rc.5
 PLATFORMS ?= linux/amd64,linux/arm64
-PROMPT ?= "Analyse le projet et liste les points clés d'architecture"
+PROMPT ?= Analyse le projet et liste les points clés d'architecture
 
 # Couleurs pour l'affichage
 CYAN  := \033[36m
@@ -77,7 +77,7 @@ dsh-secure: ## Lance DSH Web en natif encapsulé dans la sandbox noyau nono (Lan
 .PHONY: dsh-headless-secure
 dsh-headless-secure: ## Exécute une tâche DSH headless isolée avec nono (ex: make dsh-headless-secure PROMPT="...")
 	@echo -e "$(GREEN)→ Exécution headless sécurisée avec nono...$(RESET)"
-	@./scripts/dsh_secure.sh --profile headless $(PROMPT)
+	@./scripts/dsh_secure.sh --profile headless "$(PROMPT)"
 
 # ==============================================================================
 # 3. Construction des Images Docker
@@ -87,12 +87,12 @@ dsh-headless-secure: ## Exécute une tâche DSH headless isolée avec nono (ex: 
 docker-build-all: docker-build docker-build-dsh ## Compile localement les deux images Docker (Moteur GPU + DSH Web)
 
 .PHONY: docker-build
-docker-build: ## Compile localement l'image Docker FreeToken GPU (ex: make docker-build FREETOKEN_REF=v0.2.4)
+docker-build: ## Compile localement l'image Docker FreeToken GPU (ex: make docker-build FREETOKEN_REF=vX.Y.Z)
 	@echo -e "$(GREEN)→ Compilation locale de $(REGISTRY)/$(OWNER)/$(IMAGE_NAME) (ref: $(FREETOKEN_REF))...$(RESET)"
 	@docker compose build --build-arg FREETOKEN_REF=$(FREETOKEN_REF) freetoken
 
 .PHONY: docker-build-dsh
-docker-build-dsh: ## Compile localement l'image Docker DeepSeek Harness Web (ex: make docker-build-dsh DSH_VERSION=0.2.2-rc.5)
+docker-build-dsh: ## Compile localement l'image Docker DeepSeek Harness Web (ex: make docker-build-dsh DSH_VERSION=X.Y.Z)
 	@echo -e "$(GREEN)→ Compilation locale de $(REGISTRY)/$(OWNER)/freetoken-dsh (version: $(DSH_VERSION))...$(RESET)"
 	@docker compose build --build-arg DSH_VERSION=$(DSH_VERSION) dsh
 
@@ -101,7 +101,7 @@ docker-multiarch: ## Construit et publie les images Multi-Arch (linux/amd64,linu
 	@echo -e "$(GREEN)→ Construction Multi-Arch $(PLATFORMS) pour FreeToken et DSH...$(RESET)"
 	@docker buildx build --platform $(PLATFORMS) --build-arg FREETOKEN_REF=$(FREETOKEN_REF) -t $(REGISTRY)/$(OWNER)/$(IMAGE_NAME):$(TAG) --push .
 	@docker buildx build --platform $(PLATFORMS) --build-arg DSH_VERSION=$(DSH_VERSION) -t $(REGISTRY)/$(OWNER)/freetoken-dsh:$(DSH_VERSION) -f Dockerfile.dsh --push .
-	@echo -e "$(GREEN)✅ Publication Multi-Arch terminée sur $(REGISTRY)/$(OWNER)/$(RESET)"
+	@echo -e "$(GREEN)Publication Multi-Arch terminée sur $(REGISTRY)/$(OWNER)/$(RESET)"
 
 # ==============================================================================
 # 4. Installation & Environnement Hôte Natif
@@ -125,7 +125,7 @@ serve: ## Démarre le serveur FreeToken en natif sur l'hôte
 
 .PHONY: healthcheck
 healthcheck: ## Vérifie l'état de l'API FreeToken
-	@curl -sf http://127.0.0.1:$(PORT)/v1/models | jq . || echo -e "$(RED)❌ Le serveur ne répond pas sur le port $(PORT)$(RESET)"
+	@curl -sf http://127.0.0.1:$(PORT)/v1/models | jq . || echo -e "$(RED)Le serveur ne répond pas sur le port $(PORT)$(RESET)"
 
 .PHONY: logs
 logs: ## Affiche les logs en direct des conteneurs

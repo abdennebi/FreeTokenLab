@@ -18,7 +18,7 @@ MAX_PREFILL="${MAX_PREFILL:-1024}"
 MEMORY_RATIO="${MEMORY_RATIO:-0.85}"
 
 echo "========================================================"
-echo "  🚀 Démarrage du serveur FreeToken"
+echo "  Démarrage du serveur FreeToken"
 echo "  Modèle   : $MODEL"
 echo "  Endpoint : http://$HOST:$PORT"
 echo "  VRAM Opt : MaxPrefill=$MAX_PREFILL, MemoryRatio=$MEMORY_RATIO, KV=$NUM_TOKENS (PLE=disk, Embed=host)"

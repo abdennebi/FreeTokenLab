@@ -1,7 +1,7 @@
-# ⚡ FreeTokenLab
+# FreeTokenLab
 
 [![CI/CD & GHCR Release](https://github.com/abdennebi/FreeTokenLab/actions/workflows/build-publish-ghcr.yml/badge.svg)](https://github.com/abdennebi/FreeTokenLab/actions/workflows/build-publish-ghcr.yml)
-[![Defense-in-Depth](https://img.shields.io/badge/Security-5--Layer%20Defense--in--Depth-red.svg)](README.md#-security-first-architecture)
+[![Lint](https://github.com/abdennebi/FreeTokenLab/actions/workflows/lint.yml/badge.svg)](https://github.com/abdennebi/FreeTokenLab/actions/workflows/lint.yml)
 [![Kernel Landlock LSM](https://img.shields.io/badge/nono-Landlock%20Kernel%20Sandbox-success.svg)](https://nono.sh)
 [![Docker Multi-Arch](https://img.shields.io/badge/Architecture-AMD64%20%7C%20ARM64-blue.svg)](https://github.com/abdennebi/FreeTokenLab/pkgs/container/freetoken)
 [![CUDA 13.0](https://img.shields.io/badge/NVIDIA-CUDA%2013.0-green.svg)](https://developer.nvidia.com/cuda-toolkit)
@@ -10,88 +10,43 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg)](LICENSE)
 [![French Documentation](https://img.shields.io/badge/Lang-Français-red.svg)](README_FR.md)
 
-**FreeTokenLab** is a **security-first, zero-exfiltration local AI development platform**. It pairs high-performance **35-Billion parameter Mixture-of-Experts (MoE)** inference on consumer hardware (**8 GB VRAM GPUs**) with the **DeepSeek Harness (`dsh`)** autonomous coding agent, shielded by an automatic **5-layer defense-in-depth security architecture**.
+**FreeTokenLab** runs a local AI coding environment on consumer hardware. It serves the 35-billion-parameter Mixture-of-Experts model **`RadixArk/Qwen4-35B-A3B-NVFP4`** on an **8 GB VRAM GPU** with [FreeToken](https://github.com/FlashML-org/FreeToken), and drives it with the [DeepSeek Harness (`dsh`)](https://github.com/deepseek-ai/deepseek-harness) coding agent, confined by the [nono](https://nono.sh) Landlock sandbox and Bubblewrap.
 
-> 🇫🇷 *Une documentation complète en français est disponible dans [README_FR.md](README_FR.md).*
-
----
-
-## 🛡️ Security-First Architecture (5-Layer Defense-in-Depth)
-
-FreeTokenLab is engineered specifically to run autonomous coding agents and LLM tools safely on developers' machines without risk of data exfiltration, secret leakage, or system corruption.
-
-```mermaid
-flowchart TD
-    subgraph L5 ["🔒 Layer 5: Supply Chain & Image Integrity"]
-        SC["Dependabot Security Auditing + Pinned GHCR Tags + Automated CI/CD Layer Caching"]
-        subgraph L4 ["🔒 Layer 4: Hardware & Kernel Memory DMA Isolation"]
-            MEM["Safe mlock / ulimits: memlock=-1 (High-speed PCIe DMA Pinned Memory Streaming)"]
-            subgraph L3 ["🔒 Layer 3: Kernel Landlock LSM Confinement (nono)"]
-                NONO["nono Sandboxing (Active by default in Docker & Host)\n• Strict Denial: ~/.ssh, ~/.aws, ~/.gnupg, /etc\n• Allowed r+w: /workspace/project & ~/.dsh only"]
-                subgraph L2 ["🔒 Layer 2: Process & Namespace Sandboxing (Bubblewrap)"]
-                    BWRAP["bwrap Unprivileged User Namespaces (Isolates Agent Shell Executions)"]
-                    subgraph L1 ["🔒 Layer 1: Zero Data Exfiltration (100% Local Inference)"]
-                        LLM["FreeToken Local GPU Engine\n(No Cloud Calls • Dummy API Keys • 100% On-Premise)"]
-                    end
-                end
-            end
-        end
-    end
-
-    classDef sec fill:#1a1d20,stroke:#e63946,stroke-width:2px,color:#fff;
-    class L1,L2,L3,L4,L5 sec;
-```
-
-### 1. 🔒 Layer 1: Zero Data Exfiltration (100% Offline AI)
-- **Zero External API Calls**: Inferences run entirely on local GPU and Host RAM. No code snippets, prompts, or workspace contents leave your physical machine.
-- **Pre-provisioned Dummy Credentials**: Configured with local dummy keys (`dummy-key`) to prevent unintentional calls to public cloud APIs.
-
-### 2. 🛡️ Layer 2: Kernel-Level Landlock LSM Confinement (`nono`)
-- **Automatic Kernel Sandboxing**: Whenever you run `docker compose up`, DSH is automatically encapsulated in `nono` (Linux Landlock LSM).
-- **Sensitive Path Blacklisting**: Read/write access to host credentials (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.bashrc`, `/etc`) is strictly denied at the kernel syscall level.
-- **Principle of Least Privilege**: The agent is restricted solely to the active workspace (`/workspace/project`) and local configurations (`~/.dsh`).
-
-### 3. 📦 Layer 3: Process & Namespace Isolation (`Bubblewrap`)
-- DeepSeek Harness encapsulates every child shell command and tool execution inside unprivileged **Linux user and mount namespaces** (`bwrap`), preventing container escapes and privilege escalation.
-
-### 4. ⚡ Layer 4: Hardware DMA Protection & Memory Control
-- **`ulimits: memlock: -1`**: Dedicated to locking physical RAM buffers for high-speed PCIe Gen3/4 x16 Direct Memory Access (DMA) streaming of un-cached MoE experts, preventing page fault overhead while isolating process memory space.
-
-### 5. 🔄 Layer 5: Automated Supply Chain & Version Pinning
-- Pinned image digests, automated weekly Dependabot security scanning, and multi-stage container builds with minimal attack surfaces (Node 22 Bookworm Slim & CUDA Minimal Runtimes).
+> French documentation: [README_FR.md](README_FR.md).
 
 ---
 
-## 🌟 Key Highlights
+## Overview
 
-- **🚀 Instant One-Click Experience**: Launch the inference server and the secured agent Web UI with a single command (`make up`).
-- **🧠 35B Parameter MoE on 8 GB VRAM**: Runs **`RadixArk/Qwen4-35B-A3B-NVFP4`** with a **32,768 tokens context window** using automatic MoE expert cache offloading (`--moe-strategy auto`, `--ple-backend disk`, `--embed-weights host`), ~27.8 tok/s on RTX 3070 8 GB.
-- **🌐 DeepSeek Harness Web UI**: Full-featured in-browser coding IDE (`http://127.0.0.1:8080`) with chat, session tree, workspace tree, and live diff visualizer.
-- **📦 Pre-Built Multi-Arch Images**: No local compilation required; images for `linux/amd64` and `linux/arm64` are pulled directly from GHCR.io.
+- **One command**: `make up` starts the inference server and the DSH web UI from pre-built images.
+- **35B MoE on 8 GB of VRAM**: experts are offloaded to host RAM (`--moe-strategy auto`, `--ple-backend disk`, `--embed-weights host`) with a **32,768-token context**. About 27.8 tok/s on an RTX 3070 8 GB.
+- **DSH web UI** at `http://127.0.0.1:8080`: chat, file explorer, git diff viewer and session history.
+- **Multi-arch images** (`linux/amd64`, `linux/arm64`) published on GHCR, so nothing needs to be compiled locally.
+- **Local inference**: prompts and code are sent only to the local FreeToken server. The API keys are local placeholders (`dummy-key`).
 
 ---
 
-## 🏗️ System Architecture
+## Architecture
 
 ```mermaid
 flowchart LR
-    subgraph Host ["Host Machine"]
-        Browser["🌐 Web Browser\nhttp://127.0.0.1:8080"]
-        ProjectDir["📁 Project Workspace\n(/workspace/project)"]
-        HFCache["💾 Model Cache\n(HF_CACHE_DIR / ~/.cache/huggingface)"]
+    subgraph Host ["Host machine"]
+        Browser["Web browser\nhttp://127.0.0.1:8080"]
+        ProjectDir["Agent workspace\n(PROJECT_DIR, default: this repository)"]
+        HFCache["Model cache\n(HF_CACHE_DIR, default: ~/.cache/huggingface)"]
     end
 
-    subgraph DockerCompose ["Docker Compose Stack (One-Click)"]
+    subgraph DockerCompose ["Docker Compose stack"]
         direction TB
-        subgraph S1 ["1. Service: freetoken"]
-            FT["FreeToken GPU Engine\n(Port 1919)\n64k Context • 800 MoE Cache"]
-            HC["HTTP Healthcheck\n(GET /v1/models)"]
+        subgraph S1 ["Service: freetoken"]
+            FT["FreeToken GPU engine\nport 1919 (127.0.0.1)\n32k context"]
+            HC["Healthcheck\nGET /v1/models"]
         end
 
-        subgraph S2 ["2. Service: dsh"]
-            DSH["DeepSeek Harness Web UI\n(Port 8080)"]
-            NONO["nono Landlock Sandbox\n(Kernel Syscall Filtering)"]
-            BWRAP["Bubblewrap Engine\n(Namespace Isolation)"]
+        subgraph S2 ["Service: dsh (network_mode: host)"]
+            DSH["DeepSeek Harness web UI\nport 8080"]
+            NONO["nono\n(Landlock filesystem sandbox)"]
+            BWRAP["Bubblewrap\n(namespaces for shell commands)"]
         end
 
         FT --> HC
@@ -102,75 +57,118 @@ flowchart LR
     end
 
     Browser -->|HTTP 8080| DSH
-    ProjectDir -->|Volume Mount| DSH
-    HFCache -->|Volume Mount| FT
+    ProjectDir -->|volume /workspace/project| DSH
+    HFCache -->|volume| FT
 ```
 
 ---
 
-## ⚡ Quick Start (One-Click)
+## Security model
+
+The protections below are what the default configuration actually enforces, together with their limits.
+
+| Layer | What it does | Limits |
+| :--- | :--- | :--- |
+| **1. Local inference** | The model runs on your GPU and RAM. DSH is configured to call only `http://127.0.0.1:1919/v1`, with placeholder keys. | The model weights are downloaded from Hugging Face on first start. The agent itself is not cut off from the network (see below). |
+| **2. Landlock (`nono`)** | In the container, `dsh` is started by `nono run`, which grants read/write only to `/workspace/project` and `/home/dsh`, and read-only access to `/usr/local`, on top of the system paths nono allows by default. Anything else is refused by the kernel. | Requires a Linux kernel with Landlock (5.13+). |
+| **3. Bubblewrap** | DSH runs each shell command of the agent in unprivileged Linux namespaces (`bwrap`). | Needs `seccomp:unconfined` and `apparmor:unconfined` on the `dsh` container, which widens the container's syscall surface. |
+| **4. Container hardening** | `dsh` runs as a non-root user (`dsh`, UID 1000) with `cap_drop: ALL`. FreeToken's port is published on `127.0.0.1` only. | `dsh` uses `network_mode: host` (see below). |
+| **5. Supply chain** | Image tags are pinned in `docker-compose.yml` by CI. Dependabot checks GitHub Actions, base images and Python dependencies weekly. ShellCheck, Hadolint and `docker compose config` run on pull requests and pushes to main. | Tags are pinned, not image digests. |
+
+**Network access.** The `dsh` container shares the host network: the DSH web server only accepts a concrete listen address, and loopback is the simplest one to expose safely. As a result, the agent can reach the network, including the internet. If you need to block outbound traffic, do it with a firewall on the host.
+
+**Workspace.** The agent can read and modify everything in its workspace. By default this is the FreeTokenLab repository itself. To work on another project:
+
+```bash
+PROJECT_DIR=~/my-project make up
+```
+
+The directory must already exist (the stack refuses to start otherwise) and be writable by UID 1000, the `dsh` user in the container. If your own UID is different, grant access, for example with `setfacl -R -m u:1000:rwX ~/my-project`.
+
+---
+
+## Quick start (Docker Compose)
 
 ### Prerequisites
-- **Linux OS** (x86_64 or ARM64)
-- **Docker** & **Docker Compose v2**
-- [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) (Driver >= 550)
+- **Linux** (x86_64 or ARM64), kernel 5.13+ for Landlock
+- **Docker** and **Docker Compose v2**
+- An NVIDIA GPU, with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) and a driver **>= 580** (required by CUDA 13)
 
-### 1. Clone & Launch
+### Start
 ```bash
 git clone https://github.com/abdennebi/FreeTokenLab.git
 cd FreeTokenLab
-
-# Starts both FreeToken and DSH with automatic nono sandboxing
 make up
 ```
 
-### 2. Open Web UI
-Open **[http://127.0.0.1:8080](http://127.0.0.1:8080)** in your browser.
+The first start downloads the model into the Hugging Face cache, which can take a while. Then open [http://127.0.0.1:8080](http://127.0.0.1:8080), or run `make open`.
 
-### 3. Stop the Stack
+### Stop
 ```bash
 make down
 ```
 
+### Configuration
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `PROJECT_DIR` | `.` (this repository) | Directory mounted as the agent's workspace. Must exist and be writable by UID 1000 |
+| `HF_CACHE_DIR` | `~/.cache/huggingface` | Model cache shared with the host |
+
 ---
 
-## 🛠️ Security CLI & Host Workflows
+## Native host installation
 
-FreeTokenLab supports both Docker Compose and native Landlock host execution:
+Without Docker, the scripts in `scripts/` install the stack directly on the host. They expect a FreeToken checkout next to this repository (`../FreeToken`).
 
 ```bash
-# 🔒 Launch native host DSH encapsulated in nono Landlock sandbox
+make setup                      # system packages, Node.js, nono, uv, Python 3.12 venv, PyTorch
+make build                      # compile FreeToken's native extensions
+make serve                      # start the FreeToken server on 127.0.0.1:1919
+./scripts/03_install_agents.sh  # install OpenCode, Pi, DSH and Hermes
+./scripts/04_apply_configs.sh   # copy the agent configurations from configs/
+./scripts/test_agents.sh        # smoke-test the four agents
+```
+
+`source env.sh` loads the environment variables (PATH, `HF_HOME`, CUDA, local endpoints).
+
+To run DSH on the host under nono, with access limited to the current directory and `~/.dsh`:
+
+```bash
 make dsh-secure
-
-# 🛡️ Execute a headless AI task securely on host
 make dsh-headless-secure PROMPT="Audit the security of src/auth"
-
-# 📜 Follow real-time logs of the stack
-make logs
-
-# 📊 Check container status and health
-make ps
-
-# 🔍 Ping the local OpenAI-compatible API
-make healthcheck
 ```
 
 ---
 
-## 📊 Security Feature Comparison
+## Make targets
 
-| Security Capability | FreeTokenLab (Default) | Standard Local LLM Tools | Cloud LLM Agents |
-| :--- | :---: | :---: | :---: |
-| **Kernel Landlock LSM (`nono`)** | ✅ **Enforced** | ❌ None | ❌ None |
-| **Namespace Sandboxing (`bwrap`)** | ✅ **Enforced** | ❌ Rare | ❌ None |
-| **Data Exfiltration Risk** | 🛡️ **Zero (100% Offline)** | ⚠️ Partial | 🚨 High (Cloud API) |
-| **Credential Protection (`~/.ssh`)** | 🛡️ **Kernel Blocked** | ❌ Exposed | ⚠️ Risk of leak |
-| **DMA Pinned Memory Isolation** | ✅ **Configured (`memlock`)** | ❌ Default unpinned | N/A |
-| **Supply Chain Audits (Dependabot)** | ✅ **Automated Weekly** | ❌ Manual | ⚠️ Proprietary |
+| Command | Description |
+| :--- | :--- |
+| `make up` | Start the stack (pulls the pinned images from GHCR) |
+| `make down` | Stop and remove the containers |
+| `make open` | Open the DSH web UI in the browser |
+| `make logs` | Follow the logs of both services |
+| `make ps` | Show container status |
+| `make pull` | Pull the pinned images again |
+| `make healthcheck` | Query the FreeToken API (`/v1/models`) |
+| `make dsh-secure` | Run DSH web on the host under nono |
+| `make dsh-headless-secure` | Run a headless DSH task on the host under nono |
+| `make docker-build-all` | Build both images locally |
+| `make docker-multiarch` | Build and push multi-arch images to GHCR |
+| `make setup` / `make build` / `make serve` | Native host installation, build and server |
+| `make clean` | Remove Python build caches |
 
 ---
 
-## 📜 License & Acknowledgements
+## Versions and CI
+
+- `upstream-sync-release.yml` checks every 6 hours for new FreeToken releases and DSH npm versions, then triggers a build with both versions.
+- `build-publish-ghcr.yml` builds and pushes the `freetoken` and `freetoken-dsh` images. It then pins the new versions in `docker-compose.yml`, the `Makefile`, both Dockerfiles, `scripts/docker_run.sh` and the README badges.
+- `lint.yml` runs ShellCheck, Hadolint and `docker compose config`.
+
+---
+
+## License and acknowledgements
 
 - Licensed under [Apache 2.0](LICENSE).
-- Powered by [FreeToken](https://github.com/FlashML-org/FreeToken), [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), and [nono](https://nono.sh).
+- Built on [FreeToken](https://github.com/FlashML-org/FreeToken), [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) and [nono](https://nono.sh).

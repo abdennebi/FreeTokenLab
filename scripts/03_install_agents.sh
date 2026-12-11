@@ -42,4 +42,4 @@ else
     echo "✓ Hermes Agent déjà installé : $(which hermes)"
 fi
 
-echo "✅ Étape 3 terminée : les 4 agents sont installés dans ~/.local/bin/."
+echo "Étape 3 terminée : les 4 agents sont installés dans ~/.local/bin/."

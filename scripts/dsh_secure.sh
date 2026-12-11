@@ -24,7 +24,7 @@ if [ $# -gt 0 ]; then
 fi
 
 echo "========================================================"
-echo "  🔒 DeepSeek Harness (Confinement Noyau nono / Landlock)"
+echo "  DeepSeek Harness (Confinement Noyau nono / Landlock)"
 echo "========================================================"
 echo "  • Espace de travail autorisé : $(pwd) (r+w)"
 echo "  • Configuration autorisée   : $HOME/.dsh (r+w)"

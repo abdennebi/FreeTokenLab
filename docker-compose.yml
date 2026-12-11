@@ -88,7 +88,14 @@ services:
       - OPENAI_API_BASE=http://127.0.0.1:1919/v1
       - OPENAI_API_KEY=dummy-key
     volumes:
-      - ./:/workspace/project
+      # Répertoire de travail de l'agent (par défaut : ce dépôt). Ex : PROJECT_DIR=~/mon-projet make up
+      # Il doit exister et être accessible en écriture à l'UID 1000 (utilisateur dsh du conteneur).
+      # create_host_path: false évite que Docker le crée en root s'il n'existe pas.
+      - type: bind
+        source: ${PROJECT_DIR:-.}
+        target: /workspace/project
+        bind:
+          create_host_path: false
       - dsh_data:/home/dsh/.dsh
     depends_on:
       freetoken:

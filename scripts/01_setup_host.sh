@@ -20,12 +20,18 @@ echo "========================================================"
 echo "  2. Installation de Node.js LTS (v22.24.0+)"
 echo "========================================================"
 NODE_VERSION="v22.24.0"
-if ! command -v node &>/dev/null || [[ "$(node -v)" < "v22.19.0" ]]; then
+case "$(uname -m)" in
+    x86_64|amd64)  NODE_ARCH="x64" ;;
+    aarch64|arm64) NODE_ARCH="arm64" ;;
+    *) echo "Architecture non supportée : $(uname -m)" >&2; exit 1 ;;
+esac
+NODE_MIN="v22.19.0"
+if ! command -v node &>/dev/null || [ "$(printf '%s\n%s\n' "$NODE_MIN" "$(node -v)" | sort -V | head -n1)" != "$NODE_MIN" ]; then
     echo "→ Téléchargement et extraction de Node.js $NODE_VERSION dans ~/.local/..."
     TMP_NODE_DIR=$(mktemp -d)
-    curl -fsSL "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.xz" -o "${TMP_NODE_DIR}/node.tar.xz"
+    curl -fsSL "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz" -o "${TMP_NODE_DIR}/node.tar.xz"
     tar -xJf "${TMP_NODE_DIR}/node.tar.xz" -C "${TMP_NODE_DIR}/"
-    cp -rf "${TMP_NODE_DIR}/node-${NODE_VERSION}-linux-x64/"* "$HOME/.local/"
+    cp -Rf "${TMP_NODE_DIR}/node-${NODE_VERSION}-linux-${NODE_ARCH}/"* "$HOME/.local/"
     rm -rf "${TMP_NODE_DIR}"
     echo "✓ Node.js $(node -v) et npm $(npm -v) installés avec succès."
 else
@@ -83,4 +89,4 @@ else
     uv pip install transformers accelerate safetensors huggingface_hub fastapi uvicorn pydantic requests rich fire
 fi
 
-echo "✅ Étape 1 terminée avec succès."
+echo "Étape 1 terminée avec succès."

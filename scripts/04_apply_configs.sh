@@ -33,4 +33,4 @@ mkdir -p "$HOME/.hermes"
 cp "$LAB_DIR/configs/hermes/config.yaml" "$HOME/.hermes/config.yaml"
 echo "✓ Hermes Agent config déployée -> ~/.hermes/config.yaml"
 
-echo "✅ Toutes les configurations ont été appliquées avec succès."
+echo "Toutes les configurations ont été appliquées avec succès."
