@@ -8,3 +8,6 @@ node_modules/
 # Temporary files
 *.tmp
 *.bak
+
+# Résultats locaux de make bench
+bench-results.json

@@ -9,6 +9,8 @@ SHELL := /bin/bash
 MODEL ?= RadixArk/Qwen4-35B-A3B-NVFP4
 PORT ?= 1919
 DSH_PORT ?= 8080
+# Transmis à docker compose (port publié par dsh-proxy et adresse acceptée par dsh).
+export DSH_PORT
 IMAGE_NAME ?= freetoken
 REGISTRY ?= ghcr.io
 OWNER ?= abdennebi
@@ -17,7 +19,13 @@ FREETOKEN_REF ?= v0.2.4
 DSH_VERSION ?= 0.2.2-rc.5
 # ARM64 exclu pour l'instant.
 PLATFORMS ?= linux/amd64
+# Cache Hugging Face (même défaut que docker-compose.yml), utilisé par make bench.
+HF_CACHE ?= $(or $(HF_CACHE_DIR),$(HOME)/.cache/huggingface)
 PROMPT ?= Analyse le projet et liste les points clés d'architecture
+# Passé par l'environnement, sans expansion par make : guillemets, $ et accents
+# graves arrivent tels quels à dsh.
+override PROMPT := $(value PROMPT)
+export PROMPT
 # Répertoire du Makefile (chemin absolu), pour appeler les scripts d'où que l'on lance make.
 ROOT_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 # Espace de travail de l'agent, comme dans docker-compose.yml (par défaut : ce dépôt).
@@ -62,9 +70,11 @@ down: ## Éteint proprement l'ensemble des conteneurs (docker compose down)
 	@docker compose down
 
 .PHONY: open
-open: ## Ouvre l'interface Web de DeepSeek Harness dans votre navigateur
-	@echo -e "$(GREEN)→ Ouverture de http://127.0.0.1:$(DSH_PORT)...$(RESET)"
-	@xdg-open http://127.0.0.1:$(DSH_PORT) 2>/dev/null || sensible-browser http://127.0.0.1:$(DSH_PORT) 2>/dev/null || open http://127.0.0.1:$(DSH_PORT) 2>/dev/null || echo "Ouvrez http://127.0.0.1:$(DSH_PORT) dans votre navigateur."
+open: ## Ouvre l'interface Web de DeepSeek Harness avec son token d'accès
+	@url=$$(docker logs dsh-web 2>&1 | grep -oE 'http://[^ ]+[?]token=[A-Za-z0-9_-]+' | tail -n1); \
+	[ -n "$$url" ] || { echo -e "$(RED)URL d'accès introuvable dans les logs de dsh-web. La stack tourne-t-elle ? (make up)$(RESET)" >&2; exit 1; }; \
+	echo -e "$(GREEN)→ Ouverture de $$url$(RESET)"; \
+	xdg-open "$$url" 2>/dev/null || sensible-browser "$$url" 2>/dev/null || open "$$url" 2>/dev/null || echo "Ouvrez $$url dans votre navigateur."
 
 .PHONY: ps
 ps: ## Affiche l'état des conteneurs Compose
@@ -84,7 +94,7 @@ dsh-secure: ## Lance DSH Web en natif sous nono (Landlock), dans PROJECT_DIR
 dsh-headless-secure: ## Exécute une tâche DSH headless sous nono dans PROJECT_DIR (ex: make dsh-headless-secure PROMPT="...")
 	@echo -e "$(GREEN)→ Exécution headless sécurisée avec nono...$(RESET)"
 	@test -d "$(PROJECT_DIR)" || { echo -e "$(RED)PROJECT_DIR introuvable : $(PROJECT_DIR)$(RESET)" >&2; exit 1; }
-	@cd "$(PROJECT_DIR)" && "$(ROOT_DIR)/scripts/dsh_secure.sh" --profile headless "$(PROMPT)"
+	@cd "$(PROJECT_DIR)" && "$(ROOT_DIR)/scripts/dsh_secure.sh" --profile headless "$$PROMPT"
 
 # ==============================================================================
 # 3. Construction des Images Docker
@@ -130,9 +140,22 @@ serve: ## Démarre le serveur FreeToken en natif sur l'hôte
 # 5. Diagnostics & Nettoyage
 # ==============================================================================
 
+.PHONY: bench
+bench: ## Mesure les performances avec llama-benchy (lecture du prompt et génération, contexte 0 à 16k)
+	@command -v uvx >/dev/null || { echo -e "$(RED)uvx introuvable : installez uv (https://docs.astral.sh/uv/)$(RESET)" >&2; exit 1; }
+	@tok=$$(ls -d "$(HF_CACHE)"/hub/models--RadixArk--Qwen4-35B-A3B-NVFP4/snapshots/*/tokenizer-compat 2>/dev/null | head -n1); \
+	[ -n "$$tok" ] || { echo -e "$(RED)Tokenizer du modèle introuvable dans $(HF_CACHE)$(RESET)" >&2; exit 1; }; \
+	uvx llama-benchy@0.4.0 --base-url http://127.0.0.1:$(PORT)/v1 --api-key dummy-key \
+	  --model RadixArk/Qwen4-35B-A3B-NVFP4 --served-model-name Qwen4-35B-A3B-NVFP4 --tokenizer "$$tok" \
+	  --pp 512 2048 8192 --depth 0 4096 16384 --tg 128 --runs 3 \
+	  --no-cache --latency-mode none --format json --save-result bench-results.json
+	@echo -e "$(GREEN)Résultats dans bench-results.json$(RESET)"
+
 .PHONY: healthcheck
-healthcheck: ## Vérifie que le modèle est chargé et que l'API FreeToken répond
-	@curl -sf http://127.0.0.1:$(PORT)/health | jq . || echo -e "$(RED)Le serveur ne répond pas sur le port $(PORT)$(RESET)"
+healthcheck: ## Vérifie que le modèle est chargé et que l'API FreeToken répond (échoue sinon)
+	@body=$$(curl -sf http://127.0.0.1:$(PORT)/health) || { echo -e "$(RED)Le serveur ne répond pas sur le port $(PORT)$(RESET)" >&2; exit 1; }; \
+	echo "$$body" | jq .; \
+	echo "$$body" | jq -e '.status == "ok"' >/dev/null || { echo -e "$(YELLOW)Modèle pas encore prêt (status : $$(echo "$$body" | jq -r .status))$(RESET)" >&2; exit 1; }
 
 .PHONY: logs
 logs: ## Affiche les logs en direct des conteneurs
