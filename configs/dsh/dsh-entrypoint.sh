@@ -10,6 +10,11 @@ export DEEPSEEK_API_KEY="dummy-key"
 export FREETOKEN_API_KEY="dummy-key"
 export OPENAI_API_BASE="http://127.0.0.1:1919/v1"
 export OPENAI_API_KEY="dummy-key"
+# Les modules natifs de dsh sont chargés directement depuis /usr/local (lecture
+# autorisée par nono). Sans cette variable, le chargeur les copie d'abord dans
+# /tmp, et nono refuse de charger un fichier .so créé pendant la même session :
+# dsh plantait au premier démarrage de chaque conteneur neuf.
+export NARB_DISABLE_NATIVE_CACHE=1
 
 # Ensure persistent .dsh directory is initialized with settings and credentials
 mkdir -p /home/dsh/.dsh
@@ -34,4 +39,5 @@ HOME=/var/nono exec nono run \
       FREETOKEN_API_KEY=dummy-key \
       OPENAI_API_BASE=http://127.0.0.1:1919/v1 \
       OPENAI_API_KEY=dummy-key \
+      NARB_DISABLE_NATIVE_CACHE=1 \
       node --expose-internals /usr/local/lib/node_modules/@deepseek-ai/dsh/lib/bin.js web "$@"
