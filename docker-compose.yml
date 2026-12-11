@@ -58,12 +58,20 @@ services:
       - "0.0.0.0"
       - "--port"
       - "1919"
+    # /health renvoie "status":"loading" tant que les poids ne sont pas chargés
+    # sur tous les workers, puis "status":"ok" quand le serveur accepte les
+    # requêtes. /v1/models répond dès le démarrage d'uvicorn : il ne prouve rien.
+    # Une vraie complétion n'est pas utilisée : avec --max-running-requests 1,
+    # elle attendrait derrière les requêtes de l'utilisateur.
+    # start_period couvre le premier téléchargement du modèle (~20 Go) ;
+    # le conteneur passe healthy dès le premier succès.
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:1919/v1/models || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:1919/health | grep -q '\"status\":\"ok\"'"]
       interval: 10s
       timeout: 5s
-      retries: 20
-      start_period: 30s
+      retries: 6
+      start_period: 30m
+      start_interval: 5s
 
   dsh:
     image: ghcr.io/abdennebi/freetoken-dsh:0.2.2-rc.5
