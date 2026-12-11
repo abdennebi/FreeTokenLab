@@ -12,7 +12,7 @@ echo "========================================================"
 if ! command -v opencode &>/dev/null; then
     curl -fsSL https://opencode.ai/install | bash
 else
-    echo "✓ OpenCode déjà installé : $(which opencode)"
+    echo "OpenCode déjà installé : $(which opencode)"
 fi
 
 echo "========================================================"
@@ -21,7 +21,7 @@ echo "========================================================"
 if ! command -v pi &>/dev/null; then
     npm install -g @earendil-works/pi-coding-agent
 else
-    echo "✓ Pi déjà installé : $(which pi) ($(pi --version))"
+    echo "Pi déjà installé : $(which pi) ($(pi --version))"
 fi
 
 echo "========================================================"
@@ -30,7 +30,7 @@ echo "========================================================"
 if ! command -v dsh &>/dev/null; then
     npm install -g @deepseek-ai/dsh
 else
-    echo "✓ DeepSeek Harness déjà installé : $(which dsh) ($(dsh --version))"
+    echo "DeepSeek Harness déjà installé : $(which dsh) ($(dsh --version))"
 fi
 
 echo "========================================================"
@@ -39,7 +39,7 @@ echo "========================================================"
 if ! command -v hermes &>/dev/null; then
     curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --skip-setup --non-interactive
 else
-    echo "✓ Hermes Agent déjà installé : $(which hermes)"
+    echo "Hermes Agent déjà installé : $(which hermes)"
 fi
 
-echo "✅ Étape 3 terminée : les 4 agents sont installés dans ~/.local/bin/."
+echo "Étape 3 terminée : les 4 agents sont installés dans ~/.local/bin/."

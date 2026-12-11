@@ -17,6 +17,9 @@ export DEEPSEEK_API_KEY="dummy-key"
 export FREETOKEN_API_KEY="dummy-key"
 export OPENAI_API_BASE="http://127.0.0.1:1919/v1"
 export OPENAI_API_KEY="dummy-key"
+# Charge les modules natifs de dsh en place au lieu de les copier dans /tmp :
+# nono refuse de charger un .so créé pendant la même session.
+export NARB_DISABLE_NATIVE_CACHE=1
 
 MODE="${1:-web}"
 if [ $# -gt 0 ]; then
@@ -24,7 +27,7 @@ if [ $# -gt 0 ]; then
 fi
 
 echo "========================================================"
-echo "  🔒 DeepSeek Harness (Confinement Noyau nono / Landlock)"
+echo "  DeepSeek Harness (Confinement Noyau nono / Landlock)"
 echo "========================================================"
 echo "  • Espace de travail autorisé : $(pwd) (r+w)"
 echo "  • Configuration autorisée   : $HOME/.dsh (r+w)"

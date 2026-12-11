@@ -11,7 +11,8 @@ export PATH="$HOME/.local/bin:$PATH"
 if [ -d "$HOME/Repos/FreeToken/.venv/bin" ]; then
     export PATH="$HOME/Repos/FreeToken/.venv/bin:$PATH"
 elif [ -d "./.venv/bin" ]; then
-    export PATH="$(pwd)/.venv/bin:$PATH"
+    PATH="$(pwd)/.venv/bin:$PATH"
+    export PATH
 fi
 
 # 3. Hugging Face Models Cache Directory
@@ -36,4 +37,4 @@ export OPENAI_API_KEY="freetoken-local"
 export DEEPSEEK_BASE_URL="http://127.0.0.1:1919/v1"
 export DEEPSEEK_API_KEY="freetoken-local"
 
-echo "✅ Environnement FreeTokenLab chargé avec succès."
+echo "Environnement FreeTokenLab chargé avec succès."

@@ -20,16 +20,21 @@ echo "========================================================"
 echo "  2. Installation de Node.js LTS (v22.24.0+)"
 echo "========================================================"
 NODE_VERSION="v22.24.0"
-if ! command -v node &>/dev/null || [[ "$(node -v)" < "v22.19.0" ]]; then
+case "$(uname -m)" in
+    x86_64|amd64) NODE_ARCH="x64" ;;
+    *) echo "Architecture non prise en charge : $(uname -m). Seul x86_64 est pris en charge pour l'instant." >&2; exit 1 ;;
+esac
+NODE_MIN="v22.19.0"
+if ! command -v node &>/dev/null || [ "$(printf '%s\n%s\n' "$NODE_MIN" "$(node -v)" | sort -V | head -n1)" != "$NODE_MIN" ]; then
     echo "→ Téléchargement et extraction de Node.js $NODE_VERSION dans ~/.local/..."
     TMP_NODE_DIR=$(mktemp -d)
-    curl -fsSL "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.xz" -o "${TMP_NODE_DIR}/node.tar.xz"
+    curl -fsSL "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz" -o "${TMP_NODE_DIR}/node.tar.xz"
     tar -xJf "${TMP_NODE_DIR}/node.tar.xz" -C "${TMP_NODE_DIR}/"
-    cp -rf "${TMP_NODE_DIR}/node-${NODE_VERSION}-linux-x64/"* "$HOME/.local/"
+    cp -Rf "${TMP_NODE_DIR}/node-${NODE_VERSION}-linux-${NODE_ARCH}/"* "$HOME/.local/"
     rm -rf "${TMP_NODE_DIR}"
-    echo "✓ Node.js $(node -v) et npm $(npm -v) installés avec succès."
+    echo "Node.js $(node -v) et npm $(npm -v) installés avec succès."
 else
-    echo "✓ Node.js $(node -v) déjà présent et compatible."
+    echo "Node.js $(node -v) déjà présent et compatible."
 fi
 
 echo "========================================================"
@@ -41,7 +46,7 @@ if ! command -v nono &>/dev/null; then
     curl -fsSL https://nono.sh/install.sh | NONO_VERSION="${NONO_VERSION}" sh
     export PATH="$HOME/.local/bin:$PATH"
 fi
-echo "✓ nono $(nono --version) prêt."
+echo "nono $(nono --version) prêt."
 
 echo "========================================================"
 echo "  4. Installation de uv (Gestionnaire d'environnement Python)"
@@ -51,7 +56,7 @@ if ! command -v uv &>/dev/null; then
     curl -fsSL https://astral.sh/uv/install.sh | bash
     export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
 fi
-echo "✓ uv $(uv --version) prêt."
+echo "uv $(uv --version) prêt."
 
 echo "========================================================"
 echo "  5. Création de l'environnement virtuel Python 3.12"
@@ -66,7 +71,7 @@ if [ ! -d ".venv" ]; then
 fi
 
 source .venv/bin/activate
-echo "✓ venv activé : $(python --version)"
+echo "venv activé : $(python --version)"
 
 echo "========================================================"
 echo "  6. Installation de PyTorch CUDA et dépendances"
@@ -83,4 +88,4 @@ else
     uv pip install transformers accelerate safetensors huggingface_hub fastapi uvicorn pydantic requests rich fire
 fi
 
-echo "✅ Étape 1 terminée avec succès."
+echo "Étape 1 terminée avec succès."

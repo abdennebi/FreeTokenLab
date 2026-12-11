@@ -15,8 +15,13 @@ OWNER ?= abdennebi
 TAG ?= v0.2.4
 FREETOKEN_REF ?= v0.2.4
 DSH_VERSION ?= 0.2.2-rc.5
-PLATFORMS ?= linux/amd64,linux/arm64
-PROMPT ?= "Analyse le projet et liste les points clés d'architecture"
+# ARM64 exclu pour l'instant.
+PLATFORMS ?= linux/amd64
+PROMPT ?= Analyse le projet et liste les points clés d'architecture
+# Répertoire du Makefile (chemin absolu), pour appeler les scripts d'où que l'on lance make.
+ROOT_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+# Espace de travail de l'agent, comme dans docker-compose.yml (par défaut : ce dépôt).
+PROJECT_DIR ?= $(ROOT_DIR)
 
 # Couleurs pour l'affichage
 CYAN  := \033[36m
@@ -42,8 +47,8 @@ up: ## Lance la stack One-Click (télécharge automatiquement les images précom
 	@echo -e "$(GREEN)→ Démarrage de la stack Docker Compose (FreeToken GPU + DSH Web UI)...$(RESET)"
 	@docker compose up -d
 	@echo -e "$(GREEN)══════════════════════════════════════════════════════════════$(RESET)"
-	@echo -e "$(GREEN)  ✓ Serveur Inférence : http://127.0.0.1:$(PORT)/v1$(RESET)"
-	@echo -e "$(GREEN)  ✓ DeepSeek Harness  : http://127.0.0.1:$(DSH_PORT)$(RESET)"
+	@echo -e "$(GREEN)  Serveur Inférence : http://127.0.0.1:$(PORT)/v1$(RESET)"
+	@echo -e "$(GREEN)  DeepSeek Harness  : http://127.0.0.1:$(DSH_PORT)$(RESET)"
 	@echo -e "$(GREEN)══════════════════════════════════════════════════════════════$(RESET)"
 
 .PHONY: pull
@@ -70,14 +75,16 @@ ps: ## Affiche l'état des conteneurs Compose
 # ==============================================================================
 
 .PHONY: dsh-secure
-dsh-secure: ## Lance DSH Web en natif encapsulé dans la sandbox noyau nono (Landlock)
+dsh-secure: ## Lance DSH Web en natif sous nono (Landlock), dans PROJECT_DIR
 	@echo -e "$(GREEN)→ Lancement de DeepSeek Harness sous confinement nono (Landlock)...$(RESET)"
-	@./scripts/dsh_secure.sh web --port $(DSH_PORT)
+	@test -d "$(PROJECT_DIR)" || { echo -e "$(RED)PROJECT_DIR introuvable : $(PROJECT_DIR)$(RESET)" >&2; exit 1; }
+	@cd "$(PROJECT_DIR)" && "$(ROOT_DIR)/scripts/dsh_secure.sh" web --port $(DSH_PORT)
 
 .PHONY: dsh-headless-secure
-dsh-headless-secure: ## Exécute une tâche DSH headless isolée avec nono (ex: make dsh-headless-secure PROMPT="...")
+dsh-headless-secure: ## Exécute une tâche DSH headless sous nono dans PROJECT_DIR (ex: make dsh-headless-secure PROMPT="...")
 	@echo -e "$(GREEN)→ Exécution headless sécurisée avec nono...$(RESET)"
-	@./scripts/dsh_secure.sh --profile headless $(PROMPT)
+	@test -d "$(PROJECT_DIR)" || { echo -e "$(RED)PROJECT_DIR introuvable : $(PROJECT_DIR)$(RESET)" >&2; exit 1; }
+	@cd "$(PROJECT_DIR)" && "$(ROOT_DIR)/scripts/dsh_secure.sh" --profile headless "$(PROMPT)"
 
 # ==============================================================================
 # 3. Construction des Images Docker
@@ -87,21 +94,21 @@ dsh-headless-secure: ## Exécute une tâche DSH headless isolée avec nono (ex: 
 docker-build-all: docker-build docker-build-dsh ## Compile localement les deux images Docker (Moteur GPU + DSH Web)
 
 .PHONY: docker-build
-docker-build: ## Compile localement l'image Docker FreeToken GPU (ex: make docker-build FREETOKEN_REF=v0.2.4)
+docker-build: ## Compile localement l'image Docker FreeToken GPU (ex: make docker-build FREETOKEN_REF=vX.Y.Z)
 	@echo -e "$(GREEN)→ Compilation locale de $(REGISTRY)/$(OWNER)/$(IMAGE_NAME) (ref: $(FREETOKEN_REF))...$(RESET)"
 	@docker compose build --build-arg FREETOKEN_REF=$(FREETOKEN_REF) freetoken
 
 .PHONY: docker-build-dsh
-docker-build-dsh: ## Compile localement l'image Docker DeepSeek Harness Web (ex: make docker-build-dsh DSH_VERSION=0.2.2-rc.5)
+docker-build-dsh: ## Compile localement l'image Docker DeepSeek Harness Web (ex: make docker-build-dsh DSH_VERSION=X.Y.Z)
 	@echo -e "$(GREEN)→ Compilation locale de $(REGISTRY)/$(OWNER)/freetoken-dsh (version: $(DSH_VERSION))...$(RESET)"
 	@docker compose build --build-arg DSH_VERSION=$(DSH_VERSION) dsh
 
-.PHONY: docker-multiarch
-docker-multiarch: ## Construit et publie les images Multi-Arch (linux/amd64,linux/arm64) sur GHCR
-	@echo -e "$(GREEN)→ Construction Multi-Arch $(PLATFORMS) pour FreeToken et DSH...$(RESET)"
+.PHONY: docker-publish
+docker-publish: ## Construit et publie les images linux/amd64 sur GHCR
+	@echo -e "$(GREEN)→ Construction $(PLATFORMS) pour FreeToken et DSH...$(RESET)"
 	@docker buildx build --platform $(PLATFORMS) --build-arg FREETOKEN_REF=$(FREETOKEN_REF) -t $(REGISTRY)/$(OWNER)/$(IMAGE_NAME):$(TAG) --push .
 	@docker buildx build --platform $(PLATFORMS) --build-arg DSH_VERSION=$(DSH_VERSION) -t $(REGISTRY)/$(OWNER)/freetoken-dsh:$(DSH_VERSION) -f Dockerfile.dsh --push .
-	@echo -e "$(GREEN)✅ Publication Multi-Arch terminée sur $(REGISTRY)/$(OWNER)/$(RESET)"
+	@echo -e "$(GREEN)Publication terminée sur $(REGISTRY)/$(OWNER)/$(RESET)"
 
 # ==============================================================================
 # 4. Installation & Environnement Hôte Natif
@@ -124,8 +131,8 @@ serve: ## Démarre le serveur FreeToken en natif sur l'hôte
 # ==============================================================================
 
 .PHONY: healthcheck
-healthcheck: ## Vérifie l'état de l'API FreeToken
-	@curl -sf http://127.0.0.1:$(PORT)/v1/models | jq . || echo -e "$(RED)❌ Le serveur ne répond pas sur le port $(PORT)$(RESET)"
+healthcheck: ## Vérifie que le modèle est chargé et que l'API FreeToken répond
+	@curl -sf http://127.0.0.1:$(PORT)/health | jq . || echo -e "$(RED)Le serveur ne répond pas sur le port $(PORT)$(RESET)"
 
 .PHONY: logs
 logs: ## Affiche les logs en direct des conteneurs
@@ -137,4 +144,4 @@ clean: ## Nettoie les caches de build Python et temporaires
 	@find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 	@find . -type d -name "*.egg-info" -exec rm -rf {} + 2>/dev/null || true
 	@rm -rf build dist .pytest_cache
-	@echo -e "$(GREEN)✓ Nettoyage terminé.$(RESET)"
+	@echo -e "$(GREEN)Nettoyage terminé.$(RESET)"

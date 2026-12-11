@@ -22,4 +22,4 @@ echo "========================================================"
 echo "→ Calibrage du profil hybride CPU/GPU..."
 ft bench hybrid || echo "Note: lancez 'ft bench hybrid' une fois le serveur au repos."
 
-echo "✅ Étape 2 terminée avec succès : FreeToken est compilé et prêt."
+echo "Étape 2 terminée avec succès : FreeToken est compilé et prêt."
