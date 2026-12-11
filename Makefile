@@ -19,6 +19,8 @@ FREETOKEN_REF ?= v0.2.4
 DSH_VERSION ?= 0.2.2-rc.5
 # ARM64 exclu pour l'instant.
 PLATFORMS ?= linux/amd64
+# Cache Hugging Face (même défaut que docker-compose.yml), utilisé par make bench.
+HF_CACHE ?= $(or $(HF_CACHE_DIR),$(HOME)/.cache/huggingface)
 PROMPT ?= Analyse le projet et liste les points clés d'architecture
 # Passé par l'environnement, sans expansion par make : guillemets, $ et accents
 # graves arrivent tels quels à dsh.
@@ -68,9 +70,11 @@ down: ## Éteint proprement l'ensemble des conteneurs (docker compose down)
 	@docker compose down
 
 .PHONY: open
-open: ## Ouvre l'interface Web de DeepSeek Harness dans votre navigateur
-	@echo -e "$(GREEN)→ Ouverture de http://127.0.0.1:$(DSH_PORT)...$(RESET)"
-	@xdg-open http://127.0.0.1:$(DSH_PORT) 2>/dev/null || sensible-browser http://127.0.0.1:$(DSH_PORT) 2>/dev/null || open http://127.0.0.1:$(DSH_PORT) 2>/dev/null || echo "Ouvrez http://127.0.0.1:$(DSH_PORT) dans votre navigateur."
+open: ## Ouvre l'interface Web de DeepSeek Harness avec son token d'accès
+	@url=$$(docker logs dsh-web 2>&1 | grep -oE 'http://[^ ]+[?]token=[A-Za-z0-9_-]+' | tail -n1); \
+	[ -n "$$url" ] || { echo -e "$(RED)URL d'accès introuvable dans les logs de dsh-web. La stack tourne-t-elle ? (make up)$(RESET)" >&2; exit 1; }; \
+	echo -e "$(GREEN)→ Ouverture de $$url$(RESET)"; \
+	xdg-open "$$url" 2>/dev/null || sensible-browser "$$url" 2>/dev/null || open "$$url" 2>/dev/null || echo "Ouvrez $$url dans votre navigateur."
 
 .PHONY: ps
 ps: ## Affiche l'état des conteneurs Compose
@@ -135,6 +139,17 @@ serve: ## Démarre le serveur FreeToken en natif sur l'hôte
 # ==============================================================================
 # 5. Diagnostics & Nettoyage
 # ==============================================================================
+
+.PHONY: bench
+bench: ## Mesure les performances avec llama-benchy (lecture du prompt et génération, contexte 0 à 16k)
+	@command -v uvx >/dev/null || { echo -e "$(RED)uvx introuvable : installez uv (https://docs.astral.sh/uv/)$(RESET)" >&2; exit 1; }
+	@tok=$$(ls -d "$(HF_CACHE)"/hub/models--RadixArk--Qwen4-35B-A3B-NVFP4/snapshots/*/tokenizer-compat 2>/dev/null | head -n1); \
+	[ -n "$$tok" ] || { echo -e "$(RED)Tokenizer du modèle introuvable dans $(HF_CACHE)$(RESET)" >&2; exit 1; }; \
+	uvx llama-benchy@0.4.0 --base-url http://127.0.0.1:$(PORT)/v1 --api-key dummy-key \
+	  --model RadixArk/Qwen4-35B-A3B-NVFP4 --served-model-name Qwen4-35B-A3B-NVFP4 --tokenizer "$$tok" \
+	  --pp 512 2048 8192 --depth 0 4096 16384 --tg 128 --runs 3 \
+	  --no-cache --latency-mode none --format json --save-result bench-results.json
+	@echo -e "$(GREEN)Résultats dans bench-results.json$(RESET)"
 
 .PHONY: healthcheck
 healthcheck: ## Vérifie que le modèle est chargé et que l'API FreeToken répond (échoue sinon)

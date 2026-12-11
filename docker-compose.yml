@@ -68,14 +68,15 @@ services:
     # requêtes. /v1/models répond dès le démarrage d'uvicorn : il ne prouve rien.
     # Une vraie complétion n'est pas utilisée : avec --max-running-requests 1,
     # elle attendrait derrière les requêtes de l'utilisateur.
-    # start_period couvre le premier téléchargement du modèle (~20 Go) ;
+    # start_period couvre le premier téléchargement du modèle (~44 Go, environ
+    # 1 h à 100 Mbit/s) ;
     # le conteneur passe healthy dès le premier succès.
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:1919/health | grep -Eq '\"status\" *: *\"ok\"'"]
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 30m
+      start_period: 2h
       start_interval: 5s
 
   dsh:
