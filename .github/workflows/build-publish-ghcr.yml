@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       freetoken_ref:
-        description: 'FreeToken : tag, branche ou SHA, sans "/" (laisser vide pour la dernière version upstream)'
+        description: 'FreeToken : tag, branche sans "/", ou SHA complet de 40 caractères (laisser vide pour la dernière version upstream)'
         required: false
         default: ''
       dsh_version:
@@ -99,10 +99,17 @@ jobs:
           latest_ft() {
             local tag
             tag=$(gh_api repos/FlashML-org/FreeToken/releases/latest | jq -r '.tag_name // empty' || true)
-            [ -n "$tag" ] || tag=$(gh_api repos/FlashML-org/FreeToken/tags | jq -r '.[0].name // empty')
+            [ -n "$tag" ] || tag=$(gh_api repos/FlashML-org/FreeToken/tags | jq -r '.[0].name // empty' || true)
             echo "$tag"
           }
-          latest_dsh() { curl -fsSL https://registry.npmjs.org/@deepseek-ai/dsh | jq -r '."dist-tags".latest // empty'; }
+          latest_dsh() { curl -fsSL https://registry.npmjs.org/@deepseek-ai/dsh | jq -r '."dist-tags".latest // empty' || true; }
+
+          # Chaque composant est marqué "à épingler" seulement si ce run en a choisi la
+          # version (input, tag, release, dernière version amont). Une version reprise de
+          # main n'est jamais réécrite : deux builds parallèles (tag FreeToken et tag DSH)
+          # ne peuvent pas remettre sur main l'ancienne version de l'autre composant.
+          FT_UPDATE=true
+          DSH_UPDATE=true
 
           # 1. FreeToken
           if [ -n "$INPUT_FT" ]; then
@@ -115,6 +122,7 @@ jobs:
             FT_VERSION=$(latest_ft)
           else
             FT_VERSION=$(pinned freetoken)
+            FT_UPDATE=false
           fi
 
           # 2. DSH
@@ -126,6 +134,7 @@ jobs:
             DSH_VER=$(latest_dsh)
           else
             DSH_VER=$(pinned freetoken-dsh)
+            DSH_UPDATE=false
           fi
 
           if [ -z "$FT_VERSION" ] || [ -z "$DSH_VER" ]; then
@@ -142,8 +151,12 @@ jobs:
 
           echo "Pinned FreeToken Tag: $FT_VERSION"
           echo "Pinned DSH Version: $DSH_VER"
-          echo "ft_version=$FT_VERSION" >> "$GITHUB_OUTPUT"
-          echo "dsh_version=$DSH_VER" >> "$GITHUB_OUTPUT"
+          {
+            echo "ft_version=$FT_VERSION"
+            echo "dsh_version=$DSH_VER"
+            echo "ft_update=$FT_UPDATE"
+            echo "dsh_update=$DSH_UPDATE"
+          } >> "$GITHUB_OUTPUT"
 
       # ------------------------------------------------------------------------
       # 2. Build and Push FreeToken GPU Image (Exact Tag)
@@ -210,6 +223,8 @@ jobs:
         env:
           FT_VER: ${{ steps.versions.outputs.ft_version }}
           DSH_VER: ${{ steps.versions.outputs.dsh_version }}
+          FT_UPDATE: ${{ steps.versions.outputs.ft_update }}
+          DSH_UPDATE: ${{ steps.versions.outputs.dsh_update }}
           OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
@@ -226,21 +241,32 @@ jobs:
             git checkout -B main origin/main
 
             echo "Rewriting pinned versions (attempt ${attempt})..."
-            sed -i -E "s|image: ghcr.io/[^/]+/freetoken:.*|image: ghcr.io/${OWNER}/freetoken:${FT_VER}|" docker-compose.yml
-            sed -i -E "s|image: ghcr.io/[^/]+/freetoken-dsh:.*|image: ghcr.io/${OWNER}/freetoken-dsh:${DSH_VER}|" docker-compose.yml
-            sed -i -E "s|ghcr.io/[^/]+/freetoken:[^ ]+ |ghcr.io/${OWNER}/freetoken:${FT_VER} |" scripts/docker_run.sh
-            sed -i -E "s|^(TAG \?= ).*|\1${FT_VER}|; s|^(FREETOKEN_REF \?= ).*|\1${FT_VER}|; s|^(DSH_VERSION \?= ).*|\1${DSH_VER}|" Makefile
-            sed -i -E "s|^(ARG FREETOKEN_REF=).*|\1${FT_VER}|" Dockerfile
-            sed -i -E "s|^(ARG DSH_VERSION=).*|\1${DSH_VER}|" Dockerfile.dsh
-            sed -i -E "s|(badge/DSH-)v[^)]*-blueviolet|\1v${DSH_BADGE}-blueviolet|" README.md README_FR.md
+            # Seuls les composants choisis par ce run sont réécrits ; l'autre garde la
+            # valeur présente sur la pointe de main.
+            if [ "$FT_UPDATE" == "true" ]; then
+              sed -i -E "s|image: ghcr.io/[^/]+/freetoken:.*|image: ghcr.io/${OWNER}/freetoken:${FT_VER}|" docker-compose.yml
+              sed -i -E "s|ghcr.io/[^/]+/freetoken:[^ ]+ |ghcr.io/${OWNER}/freetoken:${FT_VER} |" scripts/docker_run.sh
+              sed -i -E "s|^(TAG \?= ).*|\1${FT_VER}|; s|^(FREETOKEN_REF \?= ).*|\1${FT_VER}|" Makefile
+              sed -i -E "s|^(ARG FREETOKEN_REF=).*|\1${FT_VER}|" Dockerfile
+            fi
+            if [ "$DSH_UPDATE" == "true" ]; then
+              sed -i -E "s|image: ghcr.io/[^/]+/freetoken-dsh:.*|image: ghcr.io/${OWNER}/freetoken-dsh:${DSH_VER}|" docker-compose.yml
+              sed -i -E "s|^(DSH_VERSION \?= ).*|\1${DSH_VER}|" Makefile
+              sed -i -E "s|^(ARG DSH_VERSION=).*|\1${DSH_VER}|" Dockerfile.dsh
+              sed -i -E "s|(badge/DSH-)v[^)]*-blueviolet|\1v${DSH_BADGE}-blueviolet|" README.md README_FR.md
+            fi
 
             if git diff --quiet; then
               echo "Versions already pinned. No commit needed."
               exit 0
             fi
 
-            git add -A
-            git commit -m "chore(deps): pin freetoken:${FT_VER} and dsh:${DSH_VER} [skip ci]"
+            # Uniquement les fichiers réécrits ci-dessus : rien d'autre du runner ne part sur main.
+            git add docker-compose.yml scripts/docker_run.sh Makefile Dockerfile Dockerfile.dsh README.md README_FR.md
+            MSG="chore(deps): pin"
+            [ "$FT_UPDATE" == "true" ] && MSG="$MSG freetoken:${FT_VER}"
+            [ "$DSH_UPDATE" == "true" ] && MSG="$MSG dsh:${DSH_VER}"
+            git commit -m "$MSG [skip ci]"
             if git push origin HEAD:main; then
               exit 0
             fi

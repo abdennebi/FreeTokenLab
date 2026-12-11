@@ -38,11 +38,11 @@ jobs:
           FT_TAG=$(echo "$LATEST_RELEASE" | jq -r '.tag_name // empty' 2>/dev/null || true)
 
           if [ -z "$FT_TAG" ]; then
-            FT_TAG=$(gh_api "repos/${UPSTREAM_REPO}/tags" | jq -r '.[0].name // empty')
+            FT_TAG=$(gh_api "repos/${UPSTREAM_REPO}/tags" | jq -r '.[0].name // empty' || true)
           fi
 
           echo "Vérification des versions npm de @deepseek-ai/dsh..."
-          DSH_VER=$(curl -fsSL https://registry.npmjs.org/@deepseek-ai/dsh | jq -r '."dist-tags".latest // empty')
+          DSH_VER=$(curl -fsSL https://registry.npmjs.org/@deepseek-ai/dsh | jq -r '."dist-tags".latest // empty' || true)
 
           # Pas de valeur de repli codée en dur : une version périmée épinglée par
           # erreur a déjà provoqué des builds en boucle. On échoue plutôt.
@@ -139,6 +139,7 @@ jobs:
               inputs: {
                 freetoken_ref: ftTag,
                 dsh_version: dshVersion,
-                push: true
+                // Les inputs de workflow_dispatch sont des chaînes.
+                push: 'true'
               }
             });
