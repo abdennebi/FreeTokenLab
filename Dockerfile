@@ -1,7 +1,12 @@
 # ==============================================================================
 # FreeToken Multi-Stage / Layer-Cached Optimized Dockerfile
 # ==============================================================================
-FROM nvidia/cuda:12.4.1-devel-ubuntu22.04
+# Image de base CUDA 13, alignée sur torch cu130. Variante "base" : la chaîne de
+# compilation CUDA 13 (nvcc, en-têtes) vient des wheels pip de la couche 2 ;
+# l'image apporte seulement le runtime et les variables du NVIDIA Container
+# Toolkit. NVIDIA_REQUIRE_CUDA=cuda>=13.0 : le conteneur refuse de démarrer avec
+# un pilote < 580 sur GeForce (NVIDIA tolère des branches plus anciennes en datacenter).
+FROM nvidia/cuda:13.0.2-base-ubuntu22.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV PYTHONUNBUFFERED=1
@@ -55,7 +60,6 @@ ENV PATH="$CUDA_HOME/bin:$PATH"
 ENV CPATH="$CUDA_HOME/include/cccl:$CUDA_HOME/include"
 ENV LIBRARY_PATH="$CUDA_HOME/lib:$CUDA_HOME/lib64:/opt/venv/lib/python3.12/site-packages/nvidia/cuda_runtime/lib:${LIBRARY_PATH}"
 ENV LD_LIBRARY_PATH="$CUDA_HOME/lib:$CUDA_HOME/lib64:/opt/venv/lib/python3.12/site-packages/nvidia/cuda_runtime/lib:/usr/local/cuda/lib64"
-ENV FREETOKEN_ALLOW_CUDA_MISMATCH=1
 ENV HF_HOME=/mnt/storage/huggingface
 
 # ------------------------------------------------------------------------------
