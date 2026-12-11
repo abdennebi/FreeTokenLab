@@ -3,7 +3,7 @@
 [![CI/CD & GHCR Release](https://github.com/abdennebi/FreeTokenLab/actions/workflows/build-publish-ghcr.yml/badge.svg)](https://github.com/abdennebi/FreeTokenLab/actions/workflows/build-publish-ghcr.yml)
 [![Lint](https://github.com/abdennebi/FreeTokenLab/actions/workflows/lint.yml/badge.svg)](https://github.com/abdennebi/FreeTokenLab/actions/workflows/lint.yml)
 [![Kernel Landlock LSM](https://img.shields.io/badge/nono-Landlock%20Kernel%20Sandbox-success.svg)](https://nono.sh)
-[![Docker Multi-Arch](https://img.shields.io/badge/Architecture-AMD64%20%7C%20ARM64-blue.svg)](https://github.com/abdennebi/FreeTokenLab/pkgs/container/freetoken)
+[![Docker AMD64](https://img.shields.io/badge/Architecture-AMD64-blue.svg)](https://github.com/abdennebi/FreeTokenLab/pkgs/container/freetoken)
 [![CUDA 13.0](https://img.shields.io/badge/NVIDIA-CUDA%2013.0-green.svg)](https://developer.nvidia.com/cuda-toolkit)
 [![DeepSeek Harness](https://img.shields.io/badge/DSH-v0.2.2--rc.5-blueviolet.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![Dependabot](https://img.shields.io/badge/Dependabot-Enabled-brightgreen.svg?logo=dependabot)](https://github.com/abdennebi/FreeTokenLab/security/dependabot)
@@ -21,7 +21,7 @@
 - **One command**: `make up` starts the inference server and the DSH web UI from pre-built images.
 - **35B MoE on 8 GB of VRAM**: experts are offloaded to host RAM (`--moe-strategy auto`, `--ple-backend disk`, `--embed-weights host`) with a **32,768-token context**. About 27.8 tok/s on an RTX 3070 8 GB.
 - **DSH web UI** at `http://127.0.0.1:8080`: chat, file explorer, git diff viewer and session history.
-- **Multi-arch images** (`linux/amd64`, `linux/arm64`) published on GHCR, so nothing needs to be compiled locally.
+- **Prebuilt images** (`linux/amd64`) published on GHCR, so nothing needs to be compiled locally.
 - **Local inference**: prompts and code are sent only to the local FreeToken server. The API keys are local placeholders (`dummy-key`).
 
 ---
@@ -97,7 +97,7 @@ The directory must already exist (the stack refuses to start otherwise) and be w
 ## Quick start (Docker Compose)
 
 ### Prerequisites
-- **Linux** (x86_64 or ARM64), kernel 5.13+ for Landlock
+- **Linux x86_64**, kernel 5.13+ for Landlock. ARM64 is not supported for now.
 - **Docker** and **Docker Compose v2**
 - An NVIDIA GPU, with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) and a driver **>= 580** (required by CUDA 13)
 
@@ -162,7 +162,7 @@ PROJECT_DIR=~/my-project make dsh-headless-secure PROMPT="Audit the security of 
 | `make dsh-secure` | Run DSH web on the host under nono, in `PROJECT_DIR` |
 | `make dsh-headless-secure` | Run a headless DSH task on the host under nono, in `PROJECT_DIR` |
 | `make docker-build-all` | Build both images locally |
-| `make docker-multiarch` | Build and push multi-arch images to GHCR |
+| `make docker-publish` | Build and push the `linux/amd64` images to GHCR |
 | `make setup` / `make build` / `make serve` | Native host installation, build and server |
 | `make clean` | Remove Python build caches |
 

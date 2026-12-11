@@ -21,9 +21,8 @@ echo "  2. Installation de Node.js LTS (v22.24.0+)"
 echo "========================================================"
 NODE_VERSION="v22.24.0"
 case "$(uname -m)" in
-    x86_64|amd64)  NODE_ARCH="x64" ;;
-    aarch64|arm64) NODE_ARCH="arm64" ;;
-    *) echo "Architecture non supportée : $(uname -m)" >&2; exit 1 ;;
+    x86_64|amd64) NODE_ARCH="x64" ;;
+    *) echo "Architecture non prise en charge : $(uname -m). Seul x86_64 est pris en charge pour l'instant." >&2; exit 1 ;;
 esac
 NODE_MIN="v22.19.0"
 if ! command -v node &>/dev/null || [ "$(printf '%s\n%s\n' "$NODE_MIN" "$(node -v)" | sort -V | head -n1)" != "$NODE_MIN" ]; then

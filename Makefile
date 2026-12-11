@@ -15,7 +15,8 @@ OWNER ?= abdennebi
 TAG ?= v0.2.4
 FREETOKEN_REF ?= v0.2.4
 DSH_VERSION ?= 0.2.2-rc.5
-PLATFORMS ?= linux/amd64,linux/arm64
+# ARM64 exclu pour l'instant.
+PLATFORMS ?= linux/amd64
 PROMPT ?= Analyse le projet et liste les points clés d'architecture
 # Répertoire du Makefile (chemin absolu), pour appeler les scripts d'où que l'on lance make.
 ROOT_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
@@ -102,12 +103,12 @@ docker-build-dsh: ## Compile localement l'image Docker DeepSeek Harness Web (ex:
 	@echo -e "$(GREEN)→ Compilation locale de $(REGISTRY)/$(OWNER)/freetoken-dsh (version: $(DSH_VERSION))...$(RESET)"
 	@docker compose build --build-arg DSH_VERSION=$(DSH_VERSION) dsh
 
-.PHONY: docker-multiarch
-docker-multiarch: ## Construit et publie les images Multi-Arch (linux/amd64,linux/arm64) sur GHCR
-	@echo -e "$(GREEN)→ Construction Multi-Arch $(PLATFORMS) pour FreeToken et DSH...$(RESET)"
+.PHONY: docker-publish
+docker-publish: ## Construit et publie les images linux/amd64 sur GHCR
+	@echo -e "$(GREEN)→ Construction $(PLATFORMS) pour FreeToken et DSH...$(RESET)"
 	@docker buildx build --platform $(PLATFORMS) --build-arg FREETOKEN_REF=$(FREETOKEN_REF) -t $(REGISTRY)/$(OWNER)/$(IMAGE_NAME):$(TAG) --push .
 	@docker buildx build --platform $(PLATFORMS) --build-arg DSH_VERSION=$(DSH_VERSION) -t $(REGISTRY)/$(OWNER)/freetoken-dsh:$(DSH_VERSION) -f Dockerfile.dsh --push .
-	@echo -e "$(GREEN)Publication Multi-Arch terminée sur $(REGISTRY)/$(OWNER)/$(RESET)"
+	@echo -e "$(GREEN)Publication terminée sur $(REGISTRY)/$(OWNER)/$(RESET)"
 
 # ==============================================================================
 # 4. Installation & Environnement Hôte Natif

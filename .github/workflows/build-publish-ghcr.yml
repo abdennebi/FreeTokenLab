@@ -28,10 +28,6 @@ on:
         description: 'DSH npm version (laisser vide pour la dernière version upstream)'
         required: false
         default: ''
-      platforms:
-        description: 'Target architectures (comma-separated)'
-        required: false
-        default: 'linux/amd64,linux/arm64'
       push:
         description: 'Push images to GHCR'
         type: boolean
@@ -46,7 +42,7 @@ env:
 
 jobs:
   build-and-pin:
-    name: Build Multi-Arch Images and Pin docker-compose.yml
+    name: Build Images (linux/amd64) and Pin docker-compose.yml
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -66,11 +62,6 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo docker image prune --all --force
           df -h
-
-      - name: Set up QEMU for Multi-Architecture Emulation
-        uses: docker/setup-qemu-action@v4
-        with:
-          platforms: linux/amd64,linux/arm64
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -171,7 +162,8 @@ jobs:
         with:
           context: .
           file: ./Dockerfile
-          platforms: ${{ github.event.inputs.platforms || 'linux/amd64,linux/arm64' }}
+          # ARM64 exclu pour l'instant.
+          platforms: linux/amd64
           build-args: |
             FREETOKEN_REF=${{ steps.versions.outputs.ft_version }}
           push: ${{ github.event_name != 'pull_request' && (github.event.inputs.push != 'false') }}
@@ -198,7 +190,8 @@ jobs:
         with:
           context: .
           file: ./Dockerfile.dsh
-          platforms: ${{ github.event.inputs.platforms || 'linux/amd64,linux/arm64' }}
+          # ARM64 exclu pour l'instant.
+          platforms: linux/amd64
           build-args: |
             DSH_VERSION=${{ steps.versions.outputs.dsh_version }}
           push: ${{ github.event_name != 'pull_request' && (github.event.inputs.push != 'false') }}
