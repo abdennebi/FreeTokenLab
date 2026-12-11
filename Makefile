@@ -17,6 +17,10 @@ FREETOKEN_REF ?= v0.2.4
 DSH_VERSION ?= 0.2.2-rc.5
 PLATFORMS ?= linux/amd64,linux/arm64
 PROMPT ?= Analyse le projet et liste les points clés d'architecture
+# Répertoire du Makefile (chemin absolu), pour appeler les scripts d'où que l'on lance make.
+ROOT_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+# Espace de travail de l'agent, comme dans docker-compose.yml (par défaut : ce dépôt).
+PROJECT_DIR ?= $(ROOT_DIR)
 
 # Couleurs pour l'affichage
 CYAN  := \033[36m
@@ -70,14 +74,16 @@ ps: ## Affiche l'état des conteneurs Compose
 # ==============================================================================
 
 .PHONY: dsh-secure
-dsh-secure: ## Lance DSH Web en natif encapsulé dans la sandbox noyau nono (Landlock)
+dsh-secure: ## Lance DSH Web en natif sous nono (Landlock), dans PROJECT_DIR
 	@echo -e "$(GREEN)→ Lancement de DeepSeek Harness sous confinement nono (Landlock)...$(RESET)"
-	@./scripts/dsh_secure.sh web --port $(DSH_PORT)
+	@test -d "$(PROJECT_DIR)" || { echo -e "$(RED)PROJECT_DIR introuvable : $(PROJECT_DIR)$(RESET)" >&2; exit 1; }
+	@cd "$(PROJECT_DIR)" && "$(ROOT_DIR)/scripts/dsh_secure.sh" web --port $(DSH_PORT)
 
 .PHONY: dsh-headless-secure
-dsh-headless-secure: ## Exécute une tâche DSH headless isolée avec nono (ex: make dsh-headless-secure PROMPT="...")
+dsh-headless-secure: ## Exécute une tâche DSH headless sous nono dans PROJECT_DIR (ex: make dsh-headless-secure PROMPT="...")
 	@echo -e "$(GREEN)→ Exécution headless sécurisée avec nono...$(RESET)"
-	@./scripts/dsh_secure.sh --profile headless "$(PROMPT)"
+	@test -d "$(PROJECT_DIR)" || { echo -e "$(RED)PROJECT_DIR introuvable : $(PROJECT_DIR)$(RESET)" >&2; exit 1; }
+	@cd "$(PROJECT_DIR)" && "$(ROOT_DIR)/scripts/dsh_secure.sh" --profile headless "$(PROMPT)"
 
 # ==============================================================================
 # 3. Construction des Images Docker

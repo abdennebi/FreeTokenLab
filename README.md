@@ -111,7 +111,7 @@ make down
 ### Configuration
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
-| `PROJECT_DIR` | `.` (this repository) | Directory mounted as the agent's workspace. Must exist and be writable by UID 1000 |
+| `PROJECT_DIR` | `.` (this repository) | Directory mounted as the agent's workspace. Must exist and be writable by UID 1000. Also the workspace of `make dsh-secure` and `make dsh-headless-secure` |
 | `HF_CACHE_DIR` | `~/.cache/huggingface` | Model cache shared with the host |
 
 ---
@@ -131,11 +131,12 @@ make serve                      # start the FreeToken server on 127.0.0.1:1919
 
 `source env.sh` loads the environment variables (PATH, `HF_HOME`, CUDA, local endpoints).
 
-To run DSH on the host under nono, with access limited to the current directory and `~/.dsh`:
+To run DSH on the host under nono, with access limited to `PROJECT_DIR` and `~/.dsh`. As with Docker Compose, `PROJECT_DIR` defaults to this repository and must already exist:
 
 ```bash
 make dsh-secure
 make dsh-headless-secure PROMPT="Audit the security of src/auth"
+PROJECT_DIR=~/my-project make dsh-headless-secure PROMPT="Audit the security of src/auth"
 ```
 
 ---
@@ -151,8 +152,8 @@ make dsh-headless-secure PROMPT="Audit the security of src/auth"
 | `make ps` | Show container status |
 | `make pull` | Pull the pinned images again |
 | `make healthcheck` | Query the FreeToken API (`/v1/models`) |
-| `make dsh-secure` | Run DSH web on the host under nono |
-| `make dsh-headless-secure` | Run a headless DSH task on the host under nono |
+| `make dsh-secure` | Run DSH web on the host under nono, in `PROJECT_DIR` |
+| `make dsh-headless-secure` | Run a headless DSH task on the host under nono, in `PROJECT_DIR` |
 | `make docker-build-all` | Build both images locally |
 | `make docker-multiarch` | Build and push multi-arch images to GHCR |
 | `make setup` / `make build` / `make serve` | Native host installation, build and server |

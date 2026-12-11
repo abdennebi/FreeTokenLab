@@ -111,7 +111,7 @@ make down
 ### Configuration
 | Variable | Défaut | Rôle |
 | :--- | :--- | :--- |
-| `PROJECT_DIR` | `.` (ce dépôt) | Répertoire monté comme espace de travail de l'agent. Doit exister et être accessible en écriture à l'UID 1000 |
+| `PROJECT_DIR` | `.` (ce dépôt) | Répertoire monté comme espace de travail de l'agent. Doit exister et être accessible en écriture à l'UID 1000. Sert aussi d'espace de travail à `make dsh-secure` et `make dsh-headless-secure` |
 | `HF_CACHE_DIR` | `~/.cache/huggingface` | Cache des modèles partagé avec l'hôte |
 
 ---
@@ -131,11 +131,12 @@ make serve                      # démarre le serveur FreeToken sur 127.0.0.1:19
 
 `source env.sh` charge les variables d'environnement (PATH, `HF_HOME`, CUDA, endpoints locaux).
 
-Pour lancer DSH sur l'hôte sous nono, avec un accès limité au répertoire courant et à `~/.dsh` :
+Pour lancer DSH sur l'hôte sous nono, avec un accès limité à `PROJECT_DIR` et à `~/.dsh`. Comme avec Docker Compose, `PROJECT_DIR` vaut par défaut ce dépôt et doit déjà exister :
 
 ```bash
 make dsh-secure
 make dsh-headless-secure PROMPT="Audite la sécurité de src/auth"
+PROJECT_DIR=~/mon-projet make dsh-headless-secure PROMPT="Audite la sécurité de src/auth"
 ```
 
 ---
@@ -151,8 +152,8 @@ make dsh-headless-secure PROMPT="Audite la sécurité de src/auth"
 | `make ps` | Affiche l'état des conteneurs |
 | `make pull` | Retélécharge les images épinglées |
 | `make healthcheck` | Interroge l'API FreeToken (`/v1/models`) |
-| `make dsh-secure` | Lance DSH web sur l'hôte sous nono |
-| `make dsh-headless-secure` | Exécute une tâche DSH headless sur l'hôte sous nono |
+| `make dsh-secure` | Lance DSH web sur l'hôte sous nono, dans `PROJECT_DIR` |
+| `make dsh-headless-secure` | Exécute une tâche DSH headless sur l'hôte sous nono, dans `PROJECT_DIR` |
 | `make docker-build-all` | Construit les deux images localement |
 | `make docker-multiarch` | Construit et publie les images multi-arch sur GHCR |
 | `make setup` / `make build` / `make serve` | Installation native, compilation et serveur sur l'hôte |
