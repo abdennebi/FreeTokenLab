@@ -14,8 +14,8 @@ export DSH_PORT
 IMAGE_NAME ?= freetoken
 REGISTRY ?= ghcr.io
 OWNER ?= abdennebi
-TAG ?= v0.2.4
-FREETOKEN_REF ?= v0.2.4
+TAG ?= v0.2.5
+FREETOKEN_REF ?= v0.2.5
 DSH_VERSION ?= 0.2.2-rc.5
 # ARM64 exclu pour l'instant.
 PLATFORMS ?= linux/amd64

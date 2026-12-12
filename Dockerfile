@@ -66,7 +66,7 @@ ENV HF_HOME=/mnt/storage/huggingface
 # Layer 5 (TOP LAYER ONLY): FreeToken Source & Native C++ Compilation (~20 MB, rebuilds in <15s)
 # ------------------------------------------------------------------------------
 ARG FREETOKEN_REPO=https://github.com/FlashML-org/FreeToken.git
-ARG FREETOKEN_REF=v0.2.4
+ARG FREETOKEN_REF=v0.2.5
 
 # git fetch accepte un tag, une branche ou un SHA complet. Pas de repli : une
 # référence introuvable fait échouer le build au lieu de construire en silence

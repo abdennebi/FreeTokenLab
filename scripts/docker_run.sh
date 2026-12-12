@@ -40,7 +40,7 @@ docker run -d \
   -v "${HF_CACHE_DIR}:/mnt/storage/huggingface" \
   -v "${HF_CACHE_DIR}:/root/.cache/huggingface" \
   -e HF_HOME=/mnt/storage/huggingface \
-  ghcr.io/abdennebi/freetoken:v0.2.4 \
+  ghcr.io/abdennebi/freetoken:v0.2.5 \
   --model-path "$MODEL" \
   --text-model-only \
   --moe-strategy auto \
