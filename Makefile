@@ -16,7 +16,7 @@ REGISTRY ?= ghcr.io
 OWNER ?= abdennebi
 TAG ?= v0.2.5
 FREETOKEN_REF ?= v0.2.5
-DSH_VERSION ?= 0.2.2-rc.5
+DSH_VERSION ?= 0.3.0-rc.1
 # ARM64 exclu pour l'instant.
 PLATFORMS ?= linux/amd64
 # Cache Hugging Face (même défaut que docker-compose.yml), utilisé par make bench.
