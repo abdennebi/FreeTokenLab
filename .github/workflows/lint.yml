@@ -20,13 +20,13 @@ jobs:
         run: shellcheck -S warning scripts/*.sh env.sh configs/dsh/dsh-entrypoint.sh
 
       - name: Hadolint (Dockerfile)
-        uses: hadolint/hadolint-action@v3.1.0
+        uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: Dockerfile
           failure-threshold: error
 
       - name: Hadolint (Dockerfile.dsh)
-        uses: hadolint/hadolint-action@v3.1.0
+        uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: Dockerfile.dsh
           failure-threshold: error
