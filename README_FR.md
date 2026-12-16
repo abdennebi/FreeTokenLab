@@ -5,7 +5,7 @@
 [![Landlock LSM Noyau](https://img.shields.io/badge/nono-Confinement%20Noyau%20Landlock-success.svg)](https://nono.sh)
 [![Docker AMD64](https://img.shields.io/badge/Architecture-AMD64-blue.svg)](https://github.com/abdennebi/FreeTokenLab/pkgs/container/freetoken)
 [![CUDA 13.0](https://img.shields.io/badge/NVIDIA-CUDA%2013.0-green.svg)](https://developer.nvidia.com/cuda-toolkit)
-[![DeepSeek Harness](https://img.shields.io/badge/DSH-v0.3.0--rc.2-blueviolet.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![DeepSeek Harness](https://img.shields.io/badge/DSH-v0.3.0--rc.3-blueviolet.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![Dependabot](https://img.shields.io/badge/Dependabot-Actif-brightgreen.svg?logo=dependabot)](https://github.com/abdennebi/FreeTokenLab/security/dependabot)
 [![License](https://img.shields.io/badge/Licence-Apache%202.0-orange.svg)](LICENSE)
 [![English Documentation](https://img.shields.io/badge/Lang-English-blue.svg)](README.md)
