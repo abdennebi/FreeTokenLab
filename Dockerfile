@@ -6,7 +6,7 @@
 # l'image apporte seulement le runtime et les variables du NVIDIA Container
 # Toolkit. NVIDIA_REQUIRE_CUDA=cuda>=13.0 : le conteneur refuse de démarrer avec
 # un pilote < 580 sur GeForce (NVIDIA tolère des branches plus anciennes en datacenter).
-FROM nvidia/cuda:13.0.2-base-ubuntu22.04
+FROM nvidia/cuda:13.4.3-base-ubuntu22.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV PYTHONUNBUFFERED=1
